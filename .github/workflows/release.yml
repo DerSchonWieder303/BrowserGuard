@@ -1,0 +1,90 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: browserguard-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch source and determine release version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init .
+          if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+          git remote add origin "https://github.com/$env:GITHUB_REPOSITORY.git"
+          if ($LASTEXITCODE -ne 0) { throw 'git remote failed' }
+          git fetch --depth 1 origin "$env:GITHUB_REF"
+          if ($LASTEXITCODE -ne 0) { throw 'git fetch failed' }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git checkout failed' }
+          $match = [regex]::Match([IO.File]::ReadAllText('ProductInfo.cs'), 'public const string Version = "([0-9]+\.[0-9]+\.[0-9]+)";')
+          if (-not $match.Success) { throw 'ProductInfo.cs has no valid release version' }
+          $version = $match.Groups[1].Value
+          $releaseTag = "v$version"
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -ne $releaseTag) {
+              throw 'Pushed tag and ProductInfo.cs version must match'
+            }
+          } elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $sourceCommit = (git rev-parse HEAD).Trim()
+            if ($LASTEXITCODE -ne 0 -or $sourceCommit -ne $env:GITHUB_SHA) {
+              throw 'The selected branch moved after dispatch; run the workflow again on the intended commit'
+            }
+          } else {
+            throw 'Unsupported release event'
+          }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value "RELEASE_TAG=$releaseTag"
+          Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value "RELEASE_VERSION=$version"
+
+      - name: Generate icons from source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./GenerateIcon.ps1
+          Copy-Item -LiteralPath assets/favicon.png -Destination portal/favicon.png -Force
+          Copy-Item -LiteralPath assets/browserguard-256.png -Destination portal/logo.png -Force
+
+      - name: Test without changing Windows Firewall
+        shell: pwsh
+        run: ./Test.ps1
+      - name: Build Windows x64
+        shell: pwsh
+        run: ./Build.ps1 -Destination ./dist
+
+      - name: Package release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path (Resolve-Path dist).Path 'BrowserGuard-Installation.exe'
+          $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path dist).Path 'SHA256.txt'), "$digest  BrowserGuard-Installation.exe`n", [Text.UTF8Encoding]::new($false))
+          $files = @('BrowserGuard-Installation.exe', 'BrowserGuard.exe', 'BrowserGuardService.exe', 'BrowserGuardUpdate.exe', 'ANLEITUNG.txt', 'PRUEFBERICHT.txt', 'SHA256.txt') | ForEach-Object { Join-Path dist $_ }
+          Compress-Archive -LiteralPath $files -DestinationPath "dist/BrowserGuard-Firewall-$env:RELEASE_VERSION.zip"
+
+      - name: Publish stable GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release view "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw 'This release already exists; existing release files will not be overwritten' }
+          $arguments = @('release', 'create', $env:RELEASE_TAG,
+            'dist/BrowserGuard-Installation.exe', 'dist/SHA256.txt', "dist/BrowserGuard-Firewall-$env:RELEASE_VERSION.zip",
+            '--repo', $env:GITHUB_REPOSITORY, '--title', "Browser Guard $env:RELEASE_VERSION", '--notes-file', 'RELEASE-NOTES.txt')
+          if ($env:GITHUB_EVENT_NAME -eq 'push') { $arguments += '--verify-tag' }
+          else { $arguments += @('--target', $env:GITHUB_SHA) }
+          & gh @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }

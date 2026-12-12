@@ -1,0 +1,14 @@
+Browser Guard Firewall 1.2.0
+
+- Neue Freigabe 'Bis zur PC-Sperre' in Windows-App und lokaler Browser-PIN-Seite.
+- Freigabe endet bei Windows-Sperre, Abmeldung, Sitzungstrennung, Standby und
+  Dienst-/PC-Neustart. Windows-Entsperren stellt sie nicht automatisch wieder her.
+- Serverseitige Prüfung der aktiven Windows-Sitzung und Schutz gegen verspätete
+  PIN-Anfragen während einer Sperre.
+- GitHub-Releases-Updates mit administrativ verwalteter Quelle, Versionsprüfung,
+  SHA-256-Abgleich und geschütztem Download durch einen separaten Update-Helfer.
+- PIN und Browserauswahl bleiben bei Aktualisierungen erhalten.
+
+Diese Ausgabe bleibt eine Testversion. Tatsächlicher Windows-Sperr-/Firewall-
+Integrationstest, UAC-Updateinstallation und GitHub-Veröffentlichung müssen
+an der realen Installation bzw. dem eingerichteten Repository geprüft werden.

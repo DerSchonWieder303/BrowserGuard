@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Browser Guard – PIN-Freigabe</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-state="waiting">
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="Browser Guard">
+        <img src="/logo.png" alt="" width="44" height="44">
+        <span><strong>Browser Guard</strong><small>PIN-Freigabe</small></span>
+      </div>
+      <span class="edition">Ohne Store · Windows</span>
+    </header>
+
+    <main class="guard-card">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-content">
+          <div class="large-shield"><img src="/logo.png" alt="" width="96" height="96"></div>
+          <p class="eyebrow">Einfach. Lokal. In Ihrer Hand.</p>
+          <h1 id="page-title">Ihre Browser.<br>Ihre Freigabe.</h1>
+          <p class="intro-copy">Öffnen Sie den Internetzugriff Ihrer ausgewählten Browser mit Ihrer PIN – für eine gewählte Dauer oder bis zur nächsten Windows-Sperre.</p>
+          <div class="intro-divider"></div>
+          <ol class="steps" aria-label="So funktioniert die Freigabe">
+            <li><span class="step-number" aria-hidden="true">1</span><span>Sechsstellige PIN eingeben</span></li>
+            <li><span class="step-number" aria-hidden="true">2</span><span>Freigabedauer wählen</span></li>
+            <li><span class="step-number" aria-hidden="true">3</span><span>In Ihren Browser-Tabs weiterarbeiten</span></li>
+          </ol>
+        </div>
+        <p class="intro-note">Nach Ablauf der Freigabe oder bei der Windows-Sperre sperrt Browser Guard den Netzwerkzugriff wieder.</p>
+      </section>
+
+      <section class="controls" aria-label="Browserzugriff verwalten">
+        <div class="status-row">
+          <p class="eyebrow control-eyebrow">Ihr Browserzugriff</p>
+          <span id="status-badge" class="status-badge"><span class="status-dot" aria-hidden="true"></span><span id="status-label">Wird geprüft</span></span>
+        </div>
+        <div class="status-heading">
+          <h2 id="status-title">Einen Moment bitte</h2>
+          <p id="status-description">Die Verbindung zu Browser Guard wird geprüft.</p>
+        </div>
+
+        <div id="countdown-panel" class="countdown-panel" hidden>
+          <span>Verbleibende Freigabe</span>
+          <output id="countdown" aria-label="Verbleibende Freigabe" aria-live="off">00:00</output>
+        </div>
+
+        <p id="feedback" class="feedback" role="alert" hidden></p>
+        <noscript><p class="feedback" data-kind="error">Die PIN-Freigabeseite benötigt JavaScript. Bitte öffnen Sie die Seite mit einem aktuellen Browser.</p></noscript>
+
+        <form id="unlock-form" novalidate>
+          <div class="field-label-row"><label for="pin">Ihre PIN</label><span class="field-caption">6 Ziffern</span></div>
+          <div class="pin-field">
+            <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" aria-describedby="pin-hint cooldown-message" required disabled>
+            <button id="show-pin" class="show-pin" type="button" aria-controls="pin" aria-pressed="false" disabled>Anzeigen</button>
+          </div>
+          <p class="field-hint" id="pin-hint">Verwenden Sie die bei der Einrichtung festgelegte PIN.</p>
+          <p id="cooldown-message" class="cooldown-message" hidden></p>
+
+          <fieldset id="duration-fieldset" disabled>
+            <legend>Freigabedauer</legend>
+            <div class="duration-grid">
+              <label class="duration-option"><input type="radio" name="minutes" value="5"><span>5 <small>Min.</small></span></label>
+              <label class="duration-option"><input type="radio" name="minutes" value="15" checked><span>15 <small>Min.</small></span></label>
+              <label class="duration-option"><input type="radio" name="minutes" value="30"><span>30 <small>Min.</small></span></label>
+              <label class="duration-option"><input type="radio" name="minutes" value="60"><span>60 <small>Min.</small></span></label>
+              <label class="duration-option session-option"><input type="radio" name="minutes" value="untilLock" aria-describedby="until-lock-hint"><span>Bis zur PC-Sperre<small id="until-lock-hint">Bleibt frei, bis Windows gesperrt oder die Sitzung beendet wird.</small></span></label>
+            </div>
+          </fieldset>
+
+          <button id="unlock-button" class="button primary" type="submit" disabled>Browser freigeben<span aria-hidden="true">→</span></button>
+          <button id="lock-button" class="button secondary" type="button" disabled>Sofort sperren</button>
+        </form>
+        <p class="controls-note">Die Freigabe gilt für alle in Browser Guard ausgewählten Browser. Ihre geöffneten Tabs bleiben erhalten.</p>
+        <button id="retry-button" class="retry-button" type="button" hidden>Verbindung erneut prüfen</button>
+      </section>
+    </main>
+    <footer>Lokale Browserfreigabe <span aria-hidden="true">·</span> Schutz ausgewählter Browser</footer>
+  </div>
+</body>
+</html>
