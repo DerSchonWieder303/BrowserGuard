@@ -5,6 +5,8 @@
   const SESSION_KEY = "browserGuardBridgeSession";
   const POLL_MS = 3000;
   const FRESH_MS = 6500;
+  const RETRY_DELAYS = [5000, 15000, 30000, 60000];
+  const RETRY_ALARM = "browserGuardBridgeReconnect";
   const MAX_TARGETS = 200;
   const targets = new Map();
   const portalOrigins = new Set();
@@ -24,6 +26,12 @@
   let statusPending = null;
   let connectPending = null;
   let pollTimer = null;
+  let retryTimer = null;
+  let retryAttempt = 0;
+  let retryAt = 0;
+  let retryEpoch = 0;
+  let alarmWrite = Promise.resolve();
+  let sessionReady = false;
   let connectionError = "";
   let sessionWrite = Promise.resolve();
 
@@ -70,22 +78,28 @@
 
   function saveSession() {
     const snapshot = {
-      enabled, requiresReconnect,
+      enabled, retryAttempt, retryAt,
       targets: [...targets].map(([tabId, entry]) => ({ tabId, targetUrl: entry.targetUrl, portalOrigin: entry.portalOrigin })),
       portalOrigins: [...portalOrigins].slice(-64)
     };
-    const writing = sessionWrite.catch(() => {}).then(() => chrome.storage.session.set({ [SESSION_KEY]: snapshot }));
+    const writing = sessionWrite.catch(() => {}).then(() => {
+      if (!sessionReady) throw new Error("Der Browser-Sitzungszustand ist nicht verfügbar.");
+      return chrome.storage.session.set({ [SESSION_KEY]: snapshot });
+    });
     sessionWrite = writing;
     return writing;
   }
 
-  const ready = (async () => {
+  async function loadSession() {
     try {
       if (chrome.storage.session.setAccessLevel) await chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
       const saved = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY];
-      if (!saved || typeof saved !== "object") return;
+      if (!saved || typeof saved !== "object") { sessionReady = true; return; }
       enabled = saved.enabled !== false;
-      requiresReconnect = saved.requiresReconnect === true;
+      // v1.3.0's persisted requiresReconnect must never prevent a worker or
+      // browser restart from establishing its own fresh native connection.
+      retryAttempt = Number.isInteger(saved.retryAttempt) ? Math.max(retryAttempt, Math.min(RETRY_DELAYS.length, Math.max(0, saved.retryAttempt))) : retryAttempt;
+      retryAt = Number.isFinite(saved.retryAt) && saved.retryAt > Date.now() && saved.retryAt <= Date.now() + 60000 ? saved.retryAt : 0;
       for (const origin of Array.isArray(saved.portalOrigins) ? saved.portalOrigins.slice(-64) : []) {
         const valid = validOrigin(origin);
         if (valid) portalOrigins.add(valid);
@@ -98,14 +112,51 @@
           portalOrigins.add(origin);
         }
       }
+      sessionReady = true;
     } catch (_) {
       requiresReconnect = true;
-      connectionError = "Der Browser-Sitzungszustand ist nicht verfügbar. Bitte die Erweiterung neu laden.";
+      connectionError = "Der Browser-Sitzungszustand ist nicht verfügbar. Browser Guard versucht es automatisch erneut.";
     }
-  })();
+  }
+  const ready = loadSession();
 
-  function failConnection(message, expectedPort = nativePort) {
-    if (expectedPort && expectedPort !== nativePort) return;
+  function syncRetryAlarm() {
+    if (!chrome.alarms) return;
+    const epoch = retryEpoch;
+    const when = retryAt ? Math.max(retryAt, Date.now() + 30000) : 0;
+    // Serialize clear/create so an old asynchronous clear cannot erase a new
+    // recovery alarm. Chrome 120 requires at least 30 seconds for alarms.
+    alarmWrite = alarmWrite.catch(() => {}).then(async () => {
+      if (epoch !== retryEpoch) return;
+      await chrome.alarms.clear(RETRY_ALARM);
+      if (epoch === retryEpoch && when && !nativePort) await chrome.alarms.create(RETRY_ALARM, { when });
+    }).catch(() => {});
+  }
+
+  function clearRetry() {
+    retryEpoch++;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    retryAt = 0;
+    syncRetryAlarm();
+  }
+
+  function scheduleRetry() {
+    clearRetry();
+    const delay = RETRY_DELAYS[Math.min(retryAttempt, RETRY_DELAYS.length - 1)];
+    retryAttempt = Math.min(retryAttempt + 1, RETRY_DELAYS.length);
+    retryAt = Date.now() + delay;
+    const epoch = retryEpoch;
+    retryTimer = setTimeout(() => {
+      if (epoch !== retryEpoch) return;
+      retryTimer = null;
+      void wakeConnection().catch(() => {});
+    }, delay);
+    syncRetryAlarm();
+  }
+
+  function failConnection(message, expectedPort = nativePort, expectedGeneration = generation, retry = true) {
+    if (expectedGeneration !== generation || (expectedPort && expectedPort !== nativePort)) return;
     const old = nativePort;
     nativePort = null;
     generation++;
@@ -115,12 +166,14 @@
     portalPending = null;
     statusPending = null;
     requiresReconnect = true;
-    connectionError = message || "Die Windows-Verbindung fehlt. Bitte Browser Guard prüfen und erneut verbinden.";
+    connectionError = message || "Die Windows-Verbindung fehlt. Browser Guard versucht es automatisch erneut.";
     clearTimeout(pollTimer);
     pollTimer = null;
     for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error(connectionError)); }
     pending.clear();
     if (old) { try { old.disconnect(); } catch (_) { /* Already closed. */ } }
+    if (retry) scheduleRetry();
+    else clearRetry();
     void saveSession().catch(() => {});
   }
 
@@ -145,6 +198,9 @@
       confirmed = { configured: reply.configured, locked: reply.locked, healthy: reply.healthy, protectedBrowser: reply.protectedBrowser };
       confirmedAt = Date.now();
       connectionError = "";
+      requiresReconnect = false;
+      retryAttempt = 0;
+      clearRetry();
     }
   }
 
@@ -157,14 +213,14 @@
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         if (!pending.has(id)) return;
-        failConnection("Die Windows-Komponente antwortet nicht. Bitte erneut verbinden.", port);
+        failConnection("Die Windows-Komponente antwortet nicht. Die Verbindung wird automatisch erneut versucht.", port, requestGeneration);
       }, 10000);
       pending.set(id, { timer, reject, resolve: reply => {
         try { acceptStatus(reply, requestSequence, requestGeneration); resolve(reply); }
         catch (error) { reject(error); }
       } });
       try { port.postMessage({ id, command, browser: BROWSER }); }
-      catch (_) { failConnection("Die Windows-Verbindung konnte nicht verwendet werden. Bitte erneut verbinden.", port); }
+      catch (_) { failConnection("Die Windows-Verbindung konnte nicht verwendet werden. Die Verbindung wird automatisch erneut versucht.", port, requestGeneration); }
     });
   }
 
@@ -173,12 +229,16 @@
     if (nativePort && confirmed) return;
     if (connectPending) return connectPending;
     connectPending = (async () => {
+      clearRetry();
       requiresReconnect = false;
       connectionError = "";
       generation++;
+      const attemptGeneration = generation;
       appliedSequence = 0;
       let port;
       try {
+        if (!sessionReady) await loadSession();
+        if (!sessionReady) throw new Error("Der Browser-Sitzungszustand ist nicht verfügbar.");
         port = chrome.runtime.connectNative(HOST);
         nativePort = port;
         port.onMessage.addListener(reply => {
@@ -192,7 +252,7 @@
         port.onDisconnect.addListener(() => {
           // Read lastError to acknowledge Chrome's native-messaging error.
           const ignored = chrome.runtime.lastError;
-          if (port === nativePort) failConnection("Die Windows-Verbindung fehlt. Installieren oder starten Sie Browser Guard und klicken Sie auf „Erneut verbinden“.", port);
+          if (port === nativePort) failConnection("Die Windows-Verbindung fehlt. Browser Guard versucht es automatisch erneut.", port, attemptGeneration);
           void ignored;
         });
         await nativeRequest("status");
@@ -200,19 +260,35 @@
         await reconcileTabs();
         schedulePoll();
       } catch (_) {
-        if (nativePort) failConnection("Die Windows-Verbindung fehlt. Bitte Browser Guard prüfen und erneut verbinden.", port);
+        // A synchronous connectNative error has no port yet. A failed request
+        // may already have scheduled recovery, so only fail this generation once.
+        if (generation === attemptGeneration) failConnection("Die Windows-Verbindung fehlt. Browser Guard versucht es automatisch erneut.", port, attemptGeneration);
       }
     })();
-    try { await connectPending; }
-    finally { connectPending = null; }
+    const connecting = connectPending;
+    try { await connecting; }
+    finally { if (connectPending === connecting) connectPending = null; }
+  }
+
+  async function wakeConnection(force = false) {
+    await ready;
+    if (connectPending) return connectPending;
+    if (nativePort) {
+      if (!confirmed || Date.now() - confirmedAt > FRESH_MS) await refreshNativeStatus();
+      return;
+    }
+    if (!force && retryAt > Date.now()) return;
+    await connect();
   }
 
   function schedulePoll() {
     clearTimeout(pollTimer);
     if (!nativePort) return;
+    const pollGeneration = generation;
     pollTimer = setTimeout(async () => {
+      if (pollGeneration !== generation) return;
       await refreshStatus();
-      schedulePoll();
+      if (pollGeneration === generation) schedulePoll();
     }, POLL_MS);
   }
 
@@ -223,8 +299,9 @@
       try { await nativeRequest("status"); }
       catch (_) { /* The failed native request already invalidates the connection. */ }
     })();
-    try { await statusPending; }
-    finally { statusPending = null; }
+    const reading = statusPending;
+    try { await reading; }
+    finally { if (statusPending === reading) statusPending = null; }
   }
 
   async function refreshStatus() {
@@ -244,7 +321,7 @@
   }
 
   function shouldRedirect() {
-    return enabled && !!nativePort && !!confirmed && confirmed.configured && confirmed.healthy && confirmed.protectedBrowser && confirmed.locked && Date.now() - confirmedAt <= FRESH_MS;
+    return sessionReady && enabled && !!nativePort && !!confirmed && confirmed.configured && confirmed.healthy && confirmed.protectedBrowser && confirmed.locked && Date.now() - confirmedAt <= FRESH_MS;
   }
 
   async function ensurePortal() {
@@ -264,8 +341,9 @@
       await saveSession();
       return portalUrl;
     })();
-    try { return await portalPending; }
-    finally { portalPending = null; }
+    const opening = portalPending;
+    try { return await opening; }
+    finally { if (portalPending === opening) portalPending = null; }
   }
 
   function queueTab(tabId, operation) {
@@ -321,7 +399,7 @@
       targets.delete(tabId);
       return;
     }
-    if (!nativePort || !confirmed || !confirmed.configured || !confirmed.healthy || Date.now() - confirmedAt > FRESH_MS) return;
+    if (!sessionReady || !nativePort || !confirmed || !confirmed.configured || !confirmed.healthy || Date.now() - confirmedAt > FRESH_MS) return;
     if (!confirmed.locked || !confirmed.protectedBrowser) {
       const original = webUrl(entry.targetUrl);
       if (!original || ownPortal(original.href)) { targets.delete(tabId); return; }
@@ -366,12 +444,13 @@
     if (details.frameId !== 0 || !Number.isInteger(details.tabId) || details.tabId < 0) return;
     const revision = (revisions.get(details.tabId) || 0) + 1;
     revisions.set(details.tabId, revision);
-    void ready.then(() => {
-      if (ownPortal(details.url)) return;
+    void ready.then(async () => {
+      if (ownPortal(details.url)) { await wakeConnection(); return; }
       if (targets.has(details.tabId)) { targets.delete(details.tabId); void saveSession().catch(() => {}); }
       const url = webUrl(details.url);
-      if (url) void queueTab(details.tabId, () => redirectTab(details.tabId, url.href, revision));
-    });
+      await wakeConnection();
+      if (url && revisions.get(details.tabId) === revision) void queueTab(details.tabId, () => redirectTab(details.tabId, url.href, revision));
+    }).catch(() => {});
   }
 
   chrome.webNavigation.onBeforeNavigate.addListener(observedNavigation);
@@ -385,6 +464,7 @@
     const connected = !!nativePort && !!confirmed && Date.now() - confirmedAt <= FRESH_MS;
     return {
       ok: true, enabled, connected, requiresReconnect,
+      connecting: !!connectPending, retryAt: !connected && retryAt ? retryAt : null,
       configured: connected && confirmed.configured, locked: connected && confirmed.locked,
       healthy: connected && confirmed.healthy, protectedBrowser: connected && confirmed.protectedBrowser,
       error: connectionError
@@ -395,20 +475,22 @@
     if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL("popup.html") || !message || typeof message.type !== "string") return false;
     (async () => {
       await ready;
-      if (message.type === "bridge.status") return popupState();
+      if (message.type === "bridge.status") { await wakeConnection(); return popupState(); }
       if (message.type === "bridge.reconnect") {
-        if (nativePort) failConnection("");
+        if (nativePort) failConnection("", nativePort, generation, false);
         if (connectPending) await connectPending;
-        await connect();
+        await wakeConnection(true);
         return popupState();
       }
       if (message.type === "bridge.setEnabled" && typeof message.enabled === "boolean") {
         enabled = message.enabled;
         await saveSession();
+        await wakeConnection();
         if (nativePort) await reconcileTabs();
         return popupState();
       }
       if (message.type === "bridge.openPortal") {
+        await wakeConnection();
         if (!(await freshState()) || !confirmed.configured || !confirmed.protectedBrowser) return { ok: false, error: "Bitte zuerst Browser Guard für Windows einrichten, diesen Browser auswählen und erneut verbinden." };
         const localPortal = await ensurePortal();
         if (!localPortal) return { ok: false, error: "Die PIN-Seite ist derzeit nicht erreichbar." };
@@ -420,5 +502,13 @@
     return true;
   });
 
-  void ready.then(() => { if (!requiresReconnect) return connect(); }).catch(() => {});
+  // Register lifecycle handlers synchronously, before any storage/native await.
+  chrome.runtime.onStartup.addListener(() => { void wakeConnection(true).catch(() => {}); });
+  chrome.runtime.onInstalled.addListener(() => { void wakeConnection(true).catch(() => {}); });
+  if (chrome.alarms) chrome.alarms.onAlarm.addListener(alarm => {
+    if (alarm.name !== RETRY_ALARM) return;
+    if (retryAt > Date.now()) { syncRetryAlarm(); return; }
+    void wakeConnection().catch(() => {});
+  });
+  void wakeConnection(true).catch(() => {});
 })();

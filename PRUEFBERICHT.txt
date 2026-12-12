@@ -1,46 +1,51 @@
-Browser Guard Firewall 1.3.0 – Prüfstand 12.12.2026
+Browser Guard Firewall 1.3.1 – Prüfstand 12.12.2026
 
-GEPRÜFT
-Gesamtlauf Test.ps1: 78 Verhaltens-/Integrationstests bestanden, dazu zwei
-abgetrennte COM-Regelprüfungen. Kein Test fehlgeschlagen.
-- Windows-x64-Build mit .NET Framework 4.8 / C# 5: Anwendung, Dienst,
-  Update-Helfer, Native-Messaging-Anbindung und Installer.
-- Installer-Paket gelesen, nicht ausgeführt: alle 16 eingebetteten Dateien
-  stimmen mit der Ausgabe überein. Erweiterungs-ID aus öffentlichem Schlüssel
-  passt zum Native-Host; Versionen und PNG-Symbole geprüft.
-- 18 Node-Integrationstests für die MV3-Erweiterung mit Browser-API-Mocks:
-  bestätigte Sperre, Mehrtab-Rückkehr, Wiedersperren, Navigation-Rennen,
-  Worker-Neustart, Port-Abbruch, explizite Wiederverbindung, Dienstfehler,
-  ungewählte Browser, ungültige Portaladressen und begrenzte Sitzungsspeicherung.
-- Native-Messaging-Bridge mit echten gerahmten Streams und echtem lokalen
-  TCP-PIN-Server gegen simulierten Dienst: PIN-Freigabe bis zur Windows-Sperre,
-  Statuswechsel und simuliertes Wiedersperren, abgelehnte administrative
-  Befehle und ungültige Browser/Portaladressen.
-- Engine-, Sitzungs-, PIN-Portal- und GitHub-Updatetests sind in Test.ps1
-  eingebunden; der GitHub-Workflow veröffentlicht nur nach erfolgreichem Lauf.
-- Native-Firewall-COM-Regel wird zusätzlich als abgetrenntes Regelobjekt
-  konfiguriert; die Standardtests tragen keine Regel in die Firewall ein.
+KORRIGIERTER FEHLER
+Version 1.3.0 hatte keinen ausdrücklichen runtime.onStartup-Handler. Ein
+fehlgeschlagener Native-Verbindungsstart konnte einen requiresReconnect-
+Sitzungsstatus hinterlassen, der neue Worker-Starts nicht mehr verbinden ließ.
+Die Regressionstests schlagen mit dem bisherigen Code an diesen Stellen fehl
+und bestehen mit der Korrektur. Ein manuelles Neuladen ist nach gewöhnlichen
+Browser-Neustarts nicht mehr als Wiederverbindungsmechanismus vorgesehen.
 
-LOOPBACK-TEST
-Test.ps1 -LoopbackFirewall enthält einen optionalen echten Windows-Test nur
-für BrowserGuardLoopbackProbe.exe mit eigenen BrowserGuardFirewall.Test.*-
-Regeln, finally-Cleanup und Vergleich der vorhandenen Regeln. Kein Browser,
-keine Profilvorgabe und kein anderer Dienst werden geändert. Bei fehlender
-Erhöhung oder nicht erfüllten Firewall-Voraussetzungen wird präzise SKIP
-gemeldet, ohne Firewall-Einstellungen zu ändern. Auf diesem PC: SKIP,
-weil der verfügbare Prozess nicht als Administrator erhöht ist. Der Windows-
-Workflow versucht den isolierten Test erneut und protokolliert PASS/SKIP.
+NEU GEPRÜFT
+- Synchron registrierte Browserstart-/Installations-/Alarm-Handler.
+- Automatische Erholung nach Native-Host-Startfehler, sofortigem Prozessende,
+  ausbleibender erster Antwort und vorübergehend ungesundem Dienststatus.
+- Übernahme alter requiresReconnect-Sitzungsdaten ohne dauerhafte Blockade.
+- Wartezeiten 5/15/30/60 Sekunden, danach höchstens ein Versuch pro Minute.
+  Ein Browseralarm unterstützt das Wiederaufwachen bei verlorenen Timern.
+- Gleichzeitige Ereignisse erzeugen nicht mehrere aktive Native-Ports.
+  Verspätete Antworten/Disconnects einer alten Verbindung können eine neue
+  Verbindung nicht übernehmen. Alte PIN-Tokens werden verworfen.
+- Der Schalter für die automatische Weiterleitung bleibt bei einer Erholung
+  respektiert. Kein bestätigter aktueller Schutzstatus bedeutet keine Umleitung.
+- Bisherige Weiterleitungs-/Mehrtab-/Navigationsrennen-/Token-/Origin-Tests.
+- Node.js prüft die Erweiterung mit simulierten Browser-APIs und kontrollierter
+  Zeit. Dies sind keine tatsächlich ausgeführten Browser-Neustarts.
+- Zehn GitHub-Updatetests bestehen mit der Version 1.3.1.
+- Windows-x64-Build mit .NET Framework 4.8 / C# 5 erfolgreich.
+
+RELEASE-PRÜFUNGEN
+Der GitHub-Windows-Workflow führt Test.ps1 vor der Veröffentlichung vollständig
+aus: Engine, lokaler PIN-Server, Sitzungslogik, Updateprüfung, Native-Bridge,
+echter Loopback-HTTP-Dialog mit simuliertem Dienst und Browser-API-Tests.
+Er prüft die 16 eingebetteten Installer-Dateien auf Übereinstimmung mit der
+Ausgabe sowie Erweiterungs-ID, Version und Symbole. Der Installer wird dazu
+gelesen, nicht ausgeführt. Protokoll: GitHub Actions / Windows release.
+
+Der optionale isolierte Firewall-Loopback-Test verwendet ausschließlich ein
+eigenes Prüfprogramm mit eigenen temporären BrowserGuardFirewall.Test.*-
+Regeln und überprüft das Entfernen dieser Regeln. Fehlen erhöhte Rechte oder
+Firewall-Voraussetzungen, meldet er SKIP ohne globale Einstellungen zu ändern.
 
 NOCH NICHT ENDE-ZU-ENDE BESTÄTIGT
-- Laden der Erweiterung in einem echten Edge-/Chrome-Benutzerprofil mit
-  installiertem Dienst und aktiven Browser-Sperrregeln. API-Mock-Tests und
-  echter Loopback-Sockettest ersetzen diesen kombinierten Test nicht.
-- Dienstinstallation/-deinstallation, Standardkonto-Kommunikation unter
-  realem Dienstkonto und Wiederherstellung nach tatsächlichem Windows-
-  Sperren/Standby/Neustart. Die Zustandslogik wird mit Simulationen geprüft.
-- Verhalten fremder Sicherheitssoftware, Richtlinien und Browser-Erweiterungen.
+Der kombinierte Neustarttest in einem echten Edge-/Chrome-Benutzerprofil mit
+installierter aktueller Bridge, Dienst und aktiven Browser-Sperrregeln wurde
+in dieser Arbeitsumgebung nicht durchgeführt. Hier ist nur eine ältere
+Installation ohne Bridge vorhanden. Es wurden keine Nutzer-Browserprofile
+verändert, kein Dienst installiert und keine echten Browser gesperrt.
 
-Auf diesem PC wurden keine echten Browser gesperrt und kein Dienst installiert.
-Die EXE-Dateien sind nicht digital signiert. Automatische PIN-Weiterleitung
-ist nur bei geladener, verbundener Edge-/Chrome-Erweiterung verfügbar.
-Ohne Erweiterung bleiben Firewall und manuelle PIN-Freigabe nutzbar.
+Windows-Sperren/Standby/Neustart werden in der Zustandslogik simuliert.
+Fremde Sicherheitssoftware und Unternehmensrichtlinien können zusätzlich
+Einfluss haben. Die EXE-Dateien sind weiterhin nicht digital signiert.

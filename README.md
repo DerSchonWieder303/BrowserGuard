@@ -1,6 +1,8 @@
 # Browser Guard Firewall
 
-PIN-geschützte Netzwerkfreigabe ausgewählter Windows-Browser, ohne Store. Version **1.3.0** ergänzt eine Erweiterung für Edge und Chrome: Bei aktiver Sperre erscheint die lokale PIN-Seite im Tab, nach der Freigabe kehrt der Tab zur gewünschten Webseite zurück.
+PIN-geschützte Netzwerkfreigabe ausgewählter Windows-Browser, ohne Store. Version **1.3.1** ergänzt eine Erweiterung für Edge und Chrome: Bei aktiver Sperre erscheint die lokale PIN-Seite im Tab, nach der Freigabe kehrt der Tab zur gewünschten Webseite zurück.
+
+Version 1.3.1 behebt den Verbindungsstart nach einem Browser-Neustart. Die Erweiterung startet die Windows-Verbindung automatisch und versucht es bei vorübergehend fehlendem Dienst mit Wartezeiten erneut. Manuelles Neuladen ist nach gewöhnlichen Browser-Neustarts nicht erforderlich.
 
 ## Installation und automatische PIN-Seite
 

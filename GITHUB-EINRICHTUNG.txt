@@ -1,4 +1,4 @@
-GitHub für Browser Guard 1.3.0
+GitHub für Browser Guard 1.3.1
 
 Repository: https://github.com/DerSchonWieder303/BrowserGuard
 Releases: https://github.com/DerSchonWieder303/BrowserGuard/releases

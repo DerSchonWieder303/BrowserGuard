@@ -1,4 +1,4 @@
-Browser Guard 1.3.0 – automatische lokale PIN-Seite
+Browser Guard 1.3.1 – automatische lokale PIN-Seite
 
 EINMALIG EINRICHTEN (ohne Store)
 1. BrowserGuard-Installation.exe aktualisieren. Browser Guard vollständig beenden
@@ -30,9 +30,12 @@ entstehen pro Verbindung neu. Originaladressen liegen nur im Browser-
 Sitzungsspeicher. Sie werden nicht an GitHub oder andere Server gesendet.
 
 FEHLER UND DEAKTIVIEREN
-Bei fehlendem Dienst/fehlender Verbindung erfolgt keine automatische
-Weiterleitung. Die Firewall-Sperre bleibt wirksam. Im Erweiterungssymbol
-'Verbinden' wählen, sobald die Anwendung eingerichtet ist.
+Beim Browser-Neustart verbindet sich die Erweiterung automatisch. Ist die
+Windows-Anbindung zunächst nicht verfügbar, versucht sie es nach Wartezeiten
+erneut. Ein fehlgeschlagener Start blockiert die Verbindung nicht dauerhaft.
+Bis ein gültiger Schutzstatus vorliegt, erfolgt keine automatische Weiterleitung.
+Die Firewall-Sperre bleibt wirksam. Im Erweiterungssymbol lässt sich mit
+'Erneut verbinden' auch sofort ein Verbindungsversuch auslösen.
 Ohne Erweiterung kann die PIN-Seite weiterhin in Browser Guard oder über
 'Browser Guard PIN im Browser' im Startmenü geöffnet werden.
 Die Erweiterung lässt sich auf der Erweiterungsseite deaktivieren/entfernen.

@@ -9,6 +9,7 @@ const test = require("node:test");
 const root = path.join(__dirname, "..", "extension");
 const source = fs.readFileSync(path.join(root, "background.js"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+const productVersion = /public const string Version = "([0-9.]+)"/.exec(fs.readFileSync(path.join(root, "..", "ProductInfo.cs"), "utf8"))[1];
 const extensionId = "phahcjjgebimejjgablkgidoahjmhfpb";
 const popupUrl = `chrome-extension://${extensionId}/popup.html`;
 const portal = "http://127.0.0.1:49152/#token=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
@@ -17,31 +18,42 @@ const flush = async (count = 30) => { for (let i = 0; i < count; i++) await new 
 
 function event() {
   const listeners = [];
-  return { addListener(fn) { listeners.push(fn); }, emit(...args) { return listeners.map(fn => fn(...args)); } };
+  return { listeners, addListener(fn) { listeners.push(fn); }, emit(...args) { return listeners.map(fn => fn(...args)); } };
 }
 
 async function harness(options = {}) {
   let now = 1000000;
   let timerId = 0;
   const timers = new Map();
-  const before = event(), committed = event(), removed = event(), messages = event();
+  const alarms = new Map(), alarmCreates = [];
+  const before = event(), committed = event(), removed = event(), messages = event(), startup = event(), installed = event(), alarmEvent = event();
   const tabs = new Map((options.tabs || []).map(tab => [tab.id, { ...tab }]));
   const updates = [], nativeRequests = [], ports = [];
+  const storageWrites = [];
+  let storageGets = 0;
   const storage = options.storage || {};
   const host = { protocol:1, ok:true, configured:true, locked:true, healthy:true, protectedBrowser:true, portalUrl:portal, ...(options.host || {}) };
   let deferredPortal = null;
+  const deferredStatuses = [];
+  let connectionAttempts = 0;
   const chrome = {
     runtime: {
-      id:extensionId, lastError:undefined, onMessage:messages,
+      id:extensionId, lastError:undefined, onMessage:messages, onStartup:startup, onInstalled:installed,
       getURL:file => `chrome-extension://${extensionId}/${file}`,
       connectNative(name) {
         assert.equal(name, "com.browserguard.bridge");
+        const attempt = ++connectionAttempts;
+        if (attempt <= (options.connectThrows || 0)) throw new Error("Native host temporarily unavailable");
         const port = {
-          onMessage:event(), onDisconnect:event(), disconnected:false,
+          onMessage:event(), onDisconnect:event(), disconnected:false, requests:[], attempt,
           postMessage(request) {
             nativeRequests.push({ ...request });
+            port.requests.push({ ...request });
+            if (attempt <= (options.disconnectConnections || 0)) { queueMicrotask(() => port.disconnect()); return; }
+            if (attempt <= (options.silentConnections || 0)) return;
             const deliver = () => queueMicrotask(() => { if (!port.disconnected) port.onMessage.emit({ ...host, id:request.id }); });
             if (request.command === "portal" && options.deferPortal) deferredPortal = deliver;
+            else if (request.command === "status" && options.deferStatus) deferredStatuses.push(deliver);
             else deliver();
           },
           disconnect() { if (!port.disconnected) { port.disconnected = true; port.onDisconnect.emit(); } }
@@ -51,10 +63,29 @@ async function harness(options = {}) {
       },
       sendNativeMessage() { throw new Error("Persistent connectNative is required."); }
     },
+    alarms: {
+      onAlarm:alarmEvent,
+      async create(name, info) {
+        alarmCreates.push({ name, info:{...info}, createdAt:now });
+        const requested = info.when === undefined ? now + (info.delayInMinutes || 0) * 60000 : info.when;
+        // Chrome 120+ wakes alarms no sooner than 30 seconds; short retry timers
+        // are independent and are intentionally not treated as durable wakeups.
+        alarms.set(name, {name,scheduledTime:Math.max(now + 30000, requested),periodInMinutes:info.periodInMinutes});
+      },
+      async clear(name) { return alarms.delete(name); },
+      async get(name) { const alarm = alarms.get(name); return alarm ? {...alarm} : undefined; },
+      async getAll() { return [...alarms.values()].map(alarm => ({...alarm})); }
+    },
     storage: { session: {
       async setAccessLevel(level) { assert.equal(level.accessLevel, "TRUSTED_CONTEXTS"); },
-      async get(key) { return { [key]:storage[key] ? JSON.parse(JSON.stringify(storage[key])) : undefined }; },
-      async set(value) { if (options.storageFailure) throw new Error("Storage unavailable"); Object.assign(storage, JSON.parse(JSON.stringify(value))); }
+      async get(key) {
+        if (++storageGets <= (options.storageGetFailures || 0)) throw new Error("Session storage temporarily unavailable");
+        return { [key]:storage[key] ? JSON.parse(JSON.stringify(storage[key])) : undefined };
+      },
+      async set(value) {
+        if (options.storageFailure) throw new Error("Storage unavailable");
+        const snapshot = JSON.parse(JSON.stringify(value)); storageWrites.push(snapshot); Object.assign(storage, snapshot);
+      }
     } },
     webNavigation:{ onBeforeNavigate:before, onCommitted:committed },
     tabs: {
@@ -80,9 +111,13 @@ async function harness(options = {}) {
     setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, at:now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); }
   }, { filename:"background.js" });
+  const listenersAtEvaluation = {startup:startup.listeners.length,installed:installed.listeners.length,alarm:alarmEvent.listeners.length};
   await flush();
   return {
-    host, tabs, updates, nativeRequests, ports, storage, timers,
+    host, tabs, updates, nativeRequests, ports, storage, timers, alarms, alarmCreates, listenersAtEvaluation, storageWrites,
+    get storageGets() { return storageGets; },
+    get connectionAttempts() { return connectionAttempts; },
+    startup, installed, alarmEvent,
     navigate(id, url, frameId = 0) {
       if (frameId === 0) { const tab = tabs.get(id) || { id }; tab.url = url; delete tab.pendingUrl; tabs.set(id, tab); }
       before.emit({ tabId:id, frameId, url });
@@ -95,13 +130,20 @@ async function harness(options = {}) {
     },
     untrustedMessage(message) { return messages.emit(message, { id:extensionId, url:"https://evil.test/" }, () => { throw new Error("Untrusted message answered"); }); },
     releasePortal() { options.deferPortal = false; if (deferredPortal) { const deliver = deferredPortal; deferredPortal = null; deliver(); } },
+    releaseStatus() { options.deferStatus = false; for (const deliver of deferredStatuses.splice(0)) deliver(); },
     elapse(milliseconds) { now += milliseconds; },
     async tick(milliseconds = 3000) {
       now += milliseconds;
       for (let guard = 0; guard < 20; guard++) {
         const due = [...timers].filter(([, timer]) => timer.at <= now);
-        if (!due.length) break;
+        const dueAlarms = [...alarms].filter(([, alarm]) => alarm.scheduledTime <= now);
+        if (!due.length && !dueAlarms.length) break;
         for (const [id, timer] of due) { if (timers.delete(id)) void timer.fn(); }
+        for (const [name, alarm] of dueAlarms) {
+          if (!alarms.delete(name)) continue;
+          if (alarm.periodInMinutes) alarms.set(name,{...alarm,scheduledTime:now + Math.max(0.5,alarm.periodInMinutes) * 60000});
+          alarmEvent.emit({...alarm});
+        }
         await flush();
       }
       await flush();
@@ -113,7 +155,7 @@ test("manifest has the stable native-messaging identity and no web content scrip
   const digest = crypto.createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest().subarray(0, 16).toString("hex");
   const id = [...digest].map(char => String.fromCharCode(97 + parseInt(char, 16))).join("");
   assert.equal(id, extensionId);
-  assert.equal(manifest.version, "1.3.0");
+  assert.equal(manifest.version, productVersion);
   assert.equal(manifest.manifest_version, 3);
   assert.ok(manifest.permissions.includes("nativeMessaging"));
   assert.equal(manifest.content_scripts, undefined);
@@ -138,17 +180,16 @@ test("unlocked, unconfigured, or unselected browser is never redirected", async 
   }
 });
 
-test("service failure is not replaced with a PIN page and reconnect is manual", async () => {
+test("service failure leaves tabs alone until a bounded automatic retry succeeds", async () => {
   const h = await harness({host:{healthy:false},tabs:[{id:1,url:"https://example.test/"}]});
   assert.equal(h.updates.length, 0);
   assert.equal((await h.popup("bridge.status")).connected, false);
   h.host.healthy = true;
   h.navigate(1, "https://next.test/");
-  await h.tick(60000);
+  await h.tick(4999);
   assert.equal(h.ports.length, 1);
   assert.equal(h.updates.length, 0);
-  await h.popup("bridge.reconnect");
-  await flush();
+  await h.tick(1);
   assert.equal(h.ports.length, 2);
   assert.equal(h.updates.at(-1).url, portal);
 });
@@ -208,16 +249,16 @@ test("switch disables automatic navigation without disabling the native connecti
   assert.ok(h.nativeRequests.every(request => ["status","portal"].includes(request.command)));
 });
 
-test("native disconnect invalidates the capability; explicit reconnect migrates only our PIN tabs", async () => {
+test("native disconnect invalidates the capability; automatic recovery migrates only our PIN tabs", async () => {
   const h = await harness({tabs:[{id:1,url:"https://example.test/"}]});
   h.ports[0].disconnect();
   await flush();
   assert.equal((await h.popup("bridge.status")).connected, false);
   h.host.portalUrl = portal2;
-  await h.tick(30000);
+  await h.tick(4999);
   assert.equal(h.ports.length, 1);
-  await h.popup("bridge.reconnect");
-  await flush();
+  await h.tick(1);
+  assert.equal(h.ports.length, 2);
   assert.equal(h.tabs.get(1).url, portal2);
   h.host.locked = false;
   await h.tick();
@@ -290,4 +331,145 @@ test("unexpected native protocol fails closed and external pages cannot send pop
   const count = h.nativeRequests.length;
   assert.deepEqual(h.untrustedMessage({type:"bridge.openPortal"}), [false]);
   assert.equal(h.nativeRequests.length, count);
+});
+
+test("startup and installation listeners wake the native bridge without opening duplicate ports", async () => {
+  const h = await harness({disconnectConnections:1,tabs:[{id:1,url:"https://startup.test/"}]});
+  assert.ok(h.listenersAtEvaluation.startup > 0, "onStartup must be registered synchronously");
+  assert.ok(h.listenersAtEvaluation.installed > 0, "onInstalled must be registered synchronously");
+  assert.equal(h.ports.length, 1);
+  assert.equal((await h.popup("bridge.status")).connected, false);
+  h.startup.emit();
+  await flush(50);
+  assert.equal(h.ports.length, 2, "browser startup explicitly retries an interrupted bootstrap");
+  assert.equal(h.tabs.get(1).url, portal);
+  h.startup.emit(); h.installed.emit({reason:"update"}); h.alarmEvent.emit({name:"browserGuardBridgeReconnect"});
+  await flush(50);
+  assert.equal(h.ports.length, 2, "several wake events preserve the current healthy native port");
+});
+
+test("temporary native startup exceptions and immediate host exits recover without manual reload", async () => {
+  for (const failure of [{connectThrows:1},{disconnectConnections:1}]) {
+    const h = await harness({...failure,tabs:[{id:1,url:"https://bootstrap.test/"}]});
+    assert.equal(h.connectionAttempts, 1);
+    assert.equal(h.updates.length, 0, "offline bootstrap never redirects");
+    await h.tick(5000);
+    assert.equal(h.connectionAttempts, 2);
+    assert.equal((await h.popup("bridge.status")).connected, true);
+    assert.equal(h.tabs.get(1).url, portal);
+  }
+});
+
+test("a failed native handshake timeout is retried and does not leave bootstrap pending forever", async () => {
+  const h = await harness({silentConnections:1,tabs:[{id:1,url:"https://handshake.test/"}]});
+  assert.equal(h.connectionAttempts, 1);
+  await h.tick(10000);
+  assert.equal(h.ports[0].disconnected, true);
+  assert.equal(h.updates.length, 0);
+  await h.tick(5000);
+  assert.equal(h.connectionAttempts, 2);
+  assert.equal((await h.popup("bridge.status")).connected, true);
+  assert.equal(h.tabs.get(1).url, portal);
+});
+
+test("persisted requiresReconnect cannot permanently disable a newly awakened worker", async () => {
+  const old = await harness({tabs:[{id:1,url:"https://resume.test/original"}]});
+  old.storage.browserGuardBridgeSession.requiresReconnect = true;
+  old.storage.browserGuardBridgeSession.retryAttempt = 3;
+  old.storage.browserGuardBridgeSession.retryAt = 1060000; // A prior worker's backoff must not suppress a fresh bootstrap.
+  const h = await harness({storage:old.storage,tabs:[...old.tabs.values()],host:{portalUrl:portal2}});
+  assert.equal(h.connectionAttempts, 1, "worker bootstrap must attempt a new native connection despite persisted failure state");
+  assert.equal((await h.popup("bridge.status")).connected, true);
+  assert.equal(h.tabs.get(1).url, portal2);
+  assert.equal(JSON.stringify(h.storage).includes("#token="), false);
+  h.host.locked = false; await h.tick();
+  assert.equal(h.tabs.get(1).url, "https://resume.test/original");
+});
+
+test("a durable Chrome alarm retries when short timers are lost during suspension", async () => {
+  const h = await harness({disconnectConnections:1,tabs:[{id:1,url:"https://alarm.test/"}]});
+  assert.ok(h.listenersAtEvaluation.alarm > 0, "alarm handler must be registered at worker evaluation");
+  assert.ok(h.alarms.size > 0, "offline state needs a durable retry alarm");
+  for (const created of h.alarmCreates) {
+    const requestedDelay = created.info.when === undefined ? created.info.delayInMinutes * 60000 : created.info.when - created.createdAt;
+    assert.ok(requestedDelay >= 30000, "Chrome 120 alarm fallback must respect its 30-second minimum");
+  }
+  h.timers.clear(); // Simulate worker suspension dropping ordinary JS timers.
+  await h.tick(30000);
+  assert.equal(h.connectionAttempts, 2);
+  assert.equal((await h.popup("bridge.status")).connected, true);
+  assert.equal(h.tabs.get(1).url, portal);
+});
+
+test("overlapping wakeups and stale old-port callbacks cannot replace or invalidate a new handshake", async () => {
+  const h = await harness({disconnectConnections:1,deferStatus:true,tabs:[{id:1,url:"https://race.test/"}]});
+  const old = h.ports[0];
+  h.startup.emit(); h.installed.emit({reason:"update"});
+  h.navigate(1, "https://race.test/next");
+  h.alarmEvent.emit({name:"browserGuardBridgeReconnect"});
+  await flush(50);
+  assert.equal(h.ports.length, 2, "all wakeups share one in-flight connection");
+  const current = h.ports[1];
+  const request = current.requests.find(request => request.command === "status");
+  assert.ok(request, "new handshake is waiting for status");
+  old.onMessage.emit({...h.host,id:request.id,protocol:2,healthy:false});
+  old.onDisconnect.emit();
+  await flush();
+  assert.equal(current.disconnected, false, "callbacks from the former port cannot close the new port");
+  h.releaseStatus(); await flush(50);
+  assert.equal((await h.popup("bridge.status")).connected, true);
+  assert.equal(h.tabs.get(1).url, portal);
+  h.startup.emit(); h.alarmEvent.emit({name:"browserGuardBridgeReconnect"});
+  await h.tick(60000);
+  assert.equal(h.ports.length, 2);
+  assert.equal(h.ports.filter(port => !port.disconnected).length, 1);
+});
+
+test("automatic recovery preserves a disabled redirect switch across worker restarts", async () => {
+  const storage = {browserGuardBridgeSession:{enabled:false,requiresReconnect:true,targets:[],portalOrigins:[]}};
+  const h = await harness({storage,disconnectConnections:1,tabs:[{id:1,url:"https://disabled.test/"}]});
+  await h.tick(5000);
+  const state = await h.popup("bridge.status");
+  assert.equal(state.connected, true);
+  assert.equal(state.enabled, false);
+  h.navigate(1, "https://disabled.test/next"); await flush();
+  assert.equal(h.updates.length, 0, "connecting the host must not turn redirecting back on");
+  await h.popup("bridge.setEnabled",{enabled:true}); await flush();
+  assert.equal(h.tabs.get(1).url, portal);
+});
+
+test("offline retry backs off to sixty seconds and navigation cannot create a reconnect storm", async () => {
+  const h = await harness({disconnectConnections:Infinity,tabs:[{id:1,url:"https://offline.test/"}]});
+  for (let i = 0; i < 20; i++) h.navigate(1, `https://offline.test/${i}`);
+  await flush(50);
+  assert.equal(h.connectionAttempts, 1, "offline navigations respect the retry deadline");
+  let expectedAttempts = 1;
+  for (const delay of [5000,15000,30000,60000,60000]) {
+    await h.tick(delay - 1);
+    assert.equal(h.connectionAttempts, expectedAttempts, "retry may not fire early");
+    await h.tick(1);
+    expectedAttempts++;
+    assert.equal(h.connectionAttempts, expectedAttempts, "timer and alarm yield only one retry attempt");
+    assert.equal(h.updates.length, 0);
+  }
+});
+
+test("temporary session-read failure never overwrites saved original targets and recovers without reload", async () => {
+  const storage = {browserGuardBridgeSession:{
+    enabled:true,requiresReconnect:true,
+    targets:[{tabId:1,targetUrl:"https://saved.test/original",portalOrigin:"http://127.0.0.1:49152"}],
+    portalOrigins:["http://127.0.0.1:49152"]
+  }};
+  const h = await harness({storage,storageGetFailures:2,tabs:[{id:1,url:"http://127.0.0.1:49152/"}],host:{portalUrl:portal2}});
+  assert.equal(h.storageGets, 2);
+  assert.equal(h.connectionAttempts, 0, "native setup waits until saved session state can be read");
+  assert.equal(h.storageWrites.length, 0, "unread state must never be replaced by an empty snapshot");
+  assert.equal(h.updates.length, 0);
+  await h.tick(5000);
+  assert.ok(h.storageGets >= 3);
+  assert.equal((await h.popup("bridge.status")).connected, true);
+  assert.equal(h.tabs.get(1).url, portal2);
+  assert.equal(JSON.stringify(h.storage).includes("#token="), false);
+  h.host.locked = false; await h.tick();
+  assert.equal(h.tabs.get(1).url, "https://saved.test/original");
 });

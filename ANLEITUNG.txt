@@ -1,4 +1,4 @@
-Browser Guard Firewall 1.3.0 – ohne Store
+Browser Guard Firewall 1.3.1 – ohne Store
 Windows 10/11, 64 Bit, .NET Framework 4.8
 
 Diese Anwendung sperrt die Netzwerkverbindungen ausgewählter Browser über

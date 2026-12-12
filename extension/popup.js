@@ -11,9 +11,11 @@
     lastState = state;
     const connected = state && state.ok && state.connected;
     let badge = "Verbindung fehlt", title = "Windows-Verbindung fehlt";
-    let description = "Starten oder installieren Sie Browser Guard für Windows und klicken Sie auf „Erneut verbinden“.";
+    let description = "Starten oder installieren Sie Browser Guard für Windows. Die Verbindung wird automatisch erneut versucht; „Erneut verbinden“ startet sofort einen Versuch.";
     let style = "error";
-    if (connected && !state.configured) { badge = "Einrichtung fehlt"; title = "Bitte zuerst einrichten"; description = "Legen Sie Ihre PIN in Browser Guard für Windows fest und wählen Sie diesen Browser aus."; }
+    if (state && state.connecting && !connected) { badge = "Verbindung wird hergestellt"; title = "Browser Guard verbindet sich"; description = "Die Windows-Komponente wird gestartet und der Schutzstatus geprüft."; }
+    else if (!connected && state && state.retryAt > Date.now()) description = "Die Verbindung wird automatisch in Kürze erneut versucht. Mit „Erneut verbinden“ können Sie sofort einen Versuch starten.";
+    else if (connected && !state.configured) { badge = "Einrichtung fehlt"; title = "Bitte zuerst einrichten"; description = "Legen Sie Ihre PIN in Browser Guard für Windows fest und wählen Sie diesen Browser aus."; }
     else if (connected && !state.protectedBrowser) { badge = "Browser nicht ausgewählt"; title = "Dieser Browser ist frei"; description = "Wählen Sie diesen Browser in der Windows-Anwendung aus, wenn Browser Guard ihn schützen soll."; style = "ready"; }
     else if (connected && state.healthy && state.locked) { badge = "Gesperrt"; title = "Bereit für Ihre PIN"; description = state.enabled ? "Gesperrte Webseiten öffnen automatisch Ihre lokale PIN-Seite." : "Die automatische PIN-Seite ist ausgeschaltet. Sie können die PIN-Seite hier öffnen."; style = "locked"; }
     else if (connected && state.healthy) { badge = "Freigegeben"; title = "Sie können weiterarbeiten"; description = "Ihre Browserfreigabe ist aktiv. Browser Guard für Windows verwaltet Dauer und erneute Sperre."; style = "ready"; }

@@ -1,17 +1,20 @@
-Browser Guard Firewall 1.3.0
+Browser Guard Firewall 1.3.1
 
-Neu: automatische lokale PIN-Seite für Microsoft Edge und Google Chrome.
-- Eine Browser-Erweiterung leitet gesperrte HTTP(S)-Tabs zur lokalen PIN-Seite.
-- Nach erfolgreicher Freigabe wird die ursprüngliche Adresse wieder geöffnet.
-- Lokale Native-Messaging-Anbindung ohne Administratorrechte für den Alltag.
-- Installer enthält Erweiterung und registriert die Anbindung für Edge/Chrome.
-- Erweiterung einmal manuell als entpackte Erweiterung laden (ohne Store);
-  Anleitung ERWEITERUNG.txt und README beachten.
-- Die Firewall setzt den Schutz weiterhin unabhängig von der Erweiterung durch.
-- Zeitfreigabe, Freigabe bis zur PC-Sperre und GitHub-Updates bleiben verfügbar.
+Behebt die Browser-Erweiterung nach einem Browser-Neustart:
+- Expliziter Start beim Browserstart und beim Laden/Aktualisieren der Erweiterung.
+- Automatische Wiederverbindung nach vorübergehend fehlender Windows-Anbindung.
+- Ein alter Fehlerstatus verhindert keine neuen Verbindungsversuche mehr.
+- Wiederholungsversuche mit Wartezeiten; keine parallelen Verbindungsfluten.
+- Weiterleitung nur nach bestätigtem aktuellem Schutzstatus.
+- PIN-Seite und Rückkehr zu Webseiten bleiben wie in 1.3.0 verfügbar.
 
-Update: Browser Guard vollständig beenden und Edge/Chrome schließen oder
-die Erweiterung deaktivieren. Installer starten, 'Installieren / aktualisieren'
-wählen und die Erweiterung anschließend neu laden. PIN und Auswahl bleiben.
+Update: Browser Guard vollständig beenden und Edge/Chrome schließen oder die
+Erweiterung deaktivieren. BrowserGuard-Installation.exe starten und
+'Installieren / aktualisieren' wählen. Danach die Erweiterung einmal auf der
+Erweiterungsseite neu laden. Im Erweiterungsdetail muss Version 1.3.1 stehen.
+War bisher ein selbst entpackter Download-Ordner geladen, diesen ersetzen
+oder den installierten Ordner C:\Program Files\BrowserGuard Firewall\extension
+laden. Künftige normale Browser-Neustarts benötigen kein manuelles Neuladen.
 
+PIN und Browserauswahl bleiben beim App-Update erhalten.
 Prüfstand und verbleibende Grenzen: PRUEFBERICHT.txt.
