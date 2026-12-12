@@ -6,6 +6,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.ServiceProcess;
@@ -23,7 +25,13 @@ namespace BrowserGuardFirewall
         private readonly Label info;
         private readonly Button install, remove, open;
         private readonly CheckBox erase;
-        private static readonly string[] payloadFiles = { "BrowserGuard.exe", "BrowserGuardService.exe", "BrowserGuardUpdate.exe", "ANLEITUNG.txt", "PRUEFBERICHT.txt" };
+        private static readonly string[] payloadFiles = {
+            "BrowserGuard.exe", "BrowserGuardService.exe", "BrowserGuardUpdate.exe", "BrowserGuardBridge.exe",
+            "ANLEITUNG.txt", "PRUEFBERICHT.txt", "ERWEITERUNG.txt",
+            "extension/manifest.json", "extension/background.js", "extension/popup.html", "extension/popup.js", "extension/popup.css",
+            "extension/icons/icon16.png", "extension/icons/icon32.png", "extension/icons/icon48.png", "extension/icons/icon128.png"
+        };
+        private const string NativeManifest = "browserguard-native-host.json";
 
         public SetupWindow()
         {
@@ -41,7 +49,7 @@ namespace BrowserGuardFirewall
             Controls.Add(new Label { Location = new Point(28, 132), Size = new Size(632, 88), Text = "Der Hintergrunddienst sperrt die ausgewählten Browser und gibt sie nach PIN-Eingabe zeitlich frei. Andere Programme bleiben unverändert.\r\n\r\nNach der Installation legst du die PIN und die Browser in der Oberfläche fest." });
             install = Button("Installieren / aktualisieren", 28, 234, 300);
             install.BackColor = Color.FromArgb(0, 115, 115); install.ForeColor = Color.White; install.FlatStyle = FlatStyle.Flat;
-            install.Click += async delegate { await Perform(Install, "Installation abgeschlossen. Öffne jetzt die Oberfläche und richte sie als Administrator ein."); };
+            install.Click += async delegate { await Perform(Install, "Installation abgeschlossen. PIN und Browser in der Oberfläche einrichten. Für automatische PIN-Weiterleitung ERWEITERUNG.txt lesen und den installierten extension-Ordner in Edge/Chrome laden."); };
             open = Button("Oberfläche öffnen", 346, 234, 312);
             open.Click += delegate { try { Process.Start(Path.Combine(target, "BrowserGuard.exe")); } catch (Exception error) { MessageBox.Show(this, error.Message, "Öffnen nicht möglich"); } };
             erase = new CheckBox { Location = new Point(30, 308), Size = new Size(628, 26), Text = "Bei Deinstallation auch PIN und Browserauswahl löschen" };
@@ -76,9 +84,14 @@ namespace BrowserGuardFirewall
             RequireClosedInterface();
             ValidateExistingState(target);
             ValidateExistingState(data);
+            foreach (string directory in new[] { Path.Combine(target, "extension"), Path.Combine(target, "extension", "icons") })
+            { RejectReparse(directory); ValidateExistingState(directory); }
+            VerifyBridgeRegistration();
             bool existing = ServiceExists();
             if (existing) VerifyServicePath();
             Directory.CreateDirectory(target); ProtectDirectory(target, true);
+            foreach (string directory in new[] { Path.Combine(target, "extension"), Path.Combine(target, "extension", "icons") })
+            { Directory.CreateDirectory(directory); ProtectDirectory(directory, true); }
             Directory.CreateDirectory(data); ProtectDirectory(data, false);
             foreach (string name in new[] { "config.json", "config.json.bak", "config.json.tmp" })
             {
@@ -113,6 +126,7 @@ namespace BrowserGuardFirewall
                 RunSc("failureflag", Gateway.ServiceName, "1");
                 using (ServiceController controller = new ServiceController(Gateway.ServiceName)) { controller.Start(); controller.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30)); }
                 CreateShortcuts();
+                RegisterBridge();
             }
             catch
             {
@@ -132,10 +146,12 @@ namespace BrowserGuardFirewall
         {
             RequireAdmin(); RejectReparse(target); RejectReparse(data);
             RequireClosedInterface();
+            foreach (string file in payloadFiles) RejectReparse(Path.Combine(target, file));
             if (ServiceExists()) { VerifyServicePath(); StopService(); }
             new WindowsFirewallBackend().RemoveManagedRules();
             if (ServiceExists()) RunSc("delete", Gateway.ServiceName);
             RemoveShortcuts();
+            UnregisterBridge();
             foreach (string file in payloadFiles)
             {
                 string path = Path.Combine(target, file); RejectReparse(path);
@@ -152,21 +168,97 @@ namespace BrowserGuardFirewall
                 }
                 if (Directory.GetFileSystemEntries(data).Length == 0) Directory.Delete(data);
             }
+            foreach (string directory in new[] { Path.Combine(target, "extension", "icons"), Path.Combine(target, "extension") })
+            { RejectReparse(directory); if (Directory.Exists(directory) && Directory.GetFileSystemEntries(directory).Length == 0) Directory.Delete(directory); }
             if (Directory.Exists(target) && Directory.GetFileSystemEntries(target).Length == 0) Directory.Delete(target);
         }
         private void RequireClosedInterface()
         {
-            string executable = Path.Combine(target, "BrowserGuard.exe");
-            foreach (Process process in Process.GetProcessesByName("BrowserGuard"))
+            foreach (string name in new[] { "BrowserGuard", "BrowserGuardBridge" })
+            foreach (Process process in Process.GetProcessesByName(name))
             {
                 using (process)
                 {
                     string image;
                     try { image = process.MainModule.FileName; } catch { continue; }
-                    if (String.Equals(image, executable, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("Bitte Browser Guard zuerst vollständig beenden. Ist die PIN-Seite aktiv, klicke mit der rechten Maustaste auf das Browser-Guard-Symbol neben der Uhr und wähle 'Beenden'.");
+                    if (String.Equals(image, Path.Combine(target, name + ".exe"), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Bitte Browser Guard vollständig beenden und Edge/Chrome schließen oder die Browser-Guard-Erweiterung vorübergehend deaktivieren. Ist die manuelle PIN-Seite aktiv, im Browser-Guard-Symbol neben der Uhr 'Beenden' wählen.");
                 }
             }
+        }
+        [DataContract]
+        private sealed class BridgeManifest
+        {
+            [DataMember(Name = "name")] public string Name = BrowserBridgeInfo.HostName;
+            [DataMember(Name = "description")] public string Description = "Browser Guard: lokale PIN-Freigabe";
+            [DataMember(Name = "path")] public string Path;
+            [DataMember(Name = "type")] public string Type = "stdio";
+            [DataMember(Name = "allowed_origins")] public string[] Origins = { "chrome-extension://" + BrowserBridgeInfo.ExtensionId + "/" };
+        }
+        private static readonly string[] bridgeKeys = {
+            @"SOFTWARE\Google\Chrome\NativeMessagingHosts\" + BrowserBridgeInfo.HostName,
+            @"SOFTWARE\Microsoft\Edge\NativeMessagingHosts\" + BrowserBridgeInfo.HostName
+        };
+        private void VerifyBridgeRegistration()
+        {
+            string expected = Path.Combine(target, NativeManifest);
+            RejectReparse(expected);
+            foreach (RegistryView view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+            using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+            foreach (string path in bridgeKeys)
+            using (RegistryKey key = machine.OpenSubKey(path))
+            {
+                if (key == null) continue;
+                object actual = key.GetValue("", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                if (actual != null && (!(actual is string) || key.GetValueKind("") != RegistryValueKind.String || !String.Equals((string)actual, expected, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("Die Browser-Guard-Browseranbindung ist bereits mit einer anderen Installation verbunden. Es wurde nichts überschrieben.");
+            }
+        }
+        private void RegisterBridge()
+        {
+            VerifyBridgeRegistration();
+            string manifest = Path.Combine(target, NativeManifest);
+            byte[] previous = File.Exists(manifest) ? File.ReadAllBytes(manifest) : null;
+            var added = new List<KeyValuePair<RegistryView, string>>();
+            try
+            {
+                using (MemoryStream buffer = new MemoryStream())
+                {
+                    new DataContractJsonSerializer(typeof(BridgeManifest)).WriteObject(buffer, new BridgeManifest { Path = Path.Combine(target, "BrowserGuardBridge.exe") });
+                    File.WriteAllBytes(manifest, buffer.ToArray()); ProtectFile(manifest);
+                }
+                foreach (RegistryView view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+                using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+                foreach (string path in bridgeKeys)
+                using (RegistryKey key = machine.CreateSubKey(path))
+                {
+                    if (key.GetValue("") == null) added.Add(new KeyValuePair<RegistryView, string>(view, path));
+                    key.SetValue("", manifest, RegistryValueKind.String);
+                }
+            }
+            catch
+            {
+                foreach (KeyValuePair<RegistryView, string> pair in added)
+                using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, pair.Key))
+                using (RegistryKey key = machine.OpenSubKey(pair.Value, true))
+                { if (key != null && String.Equals(Convert.ToString(key.GetValue("")), manifest, StringComparison.OrdinalIgnoreCase)) key.DeleteValue("", false); }
+                if (previous != null) { File.WriteAllBytes(manifest, previous); ProtectFile(manifest); }
+                else if (File.Exists(manifest)) File.Delete(manifest);
+                throw;
+            }
+        }
+        private void UnregisterBridge()
+        {
+            string manifest = Path.Combine(target, NativeManifest);
+            RejectReparse(manifest);
+            foreach (RegistryView view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+            using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+            foreach (string path in bridgeKeys)
+            using (RegistryKey key = machine.OpenSubKey(path, true))
+            {
+                if (key != null && String.Equals(Convert.ToString(key.GetValue("")), manifest, StringComparison.OrdinalIgnoreCase)) key.DeleteValue("", false);
+            }
+            if (File.Exists(manifest)) File.Delete(manifest);
         }
         private void CreateShortcuts()
         {

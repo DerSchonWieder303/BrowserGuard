@@ -17,7 +17,7 @@ internal static class UpdateTests
     private static string dataRoot;
     private static readonly string Repository = "DerSchonWieder303/BrowserGuard";
     private static readonly string AssetName = "BrowserGuard-Installation.exe";
-    private static readonly Version Current = new Version(1, 2, 0);
+    private static readonly Version Current = new Version(1, 3, 0);
     private static byte[] validInstaller;
 
     private static string Hash(byte[] bytes)
@@ -43,7 +43,7 @@ internal static class UpdateTests
         public readonly List<Uri> Calls = new List<Uri>();
         public Transport(byte[] installer, string digest)
         {
-            Installer = installer; Json = ReleaseJson(installer, digest, "1.2.1", false, false);
+            Installer = installer; Json = ReleaseJson(installer, digest, "1.3.1", false, false);
             Manifest = Hash(installer) + "  " + AssetName + "\r\n";
         }
         public byte[] Fetch(Uri uri, int maximum)
@@ -51,8 +51,8 @@ internal static class UpdateTests
             Calls.Add(uri);
             byte[] result;
             if (uri.AbsoluteUri == "https://api.github.com/repos/" + Repository + "/releases/latest") result = Encoding.UTF8.GetBytes(Json);
-            else if (uri.AbsoluteUri == "https://github.com/" + Repository + "/releases/download/v1.2.1/SHA256.txt") result = Encoding.UTF8.GetBytes(Manifest);
-            else if (uri.AbsoluteUri == "https://github.com/" + Repository + "/releases/download/v1.2.1/" + AssetName) result = Installer;
+            else if (uri.AbsoluteUri == "https://github.com/" + Repository + "/releases/download/v1.3.1/SHA256.txt") result = Encoding.UTF8.GetBytes(Manifest);
+            else if (uri.AbsoluteUri == "https://github.com/" + Repository + "/releases/download/v1.3.1/" + AssetName) result = Installer;
             else throw new Exception("Unexpected network request: " + uri.GetLeftPart(UriPartial.Path));
             if (result.Length > maximum) throw new IOException("Fake transport exceeded its requested maximum");
             return (byte[])result.Clone();
@@ -74,25 +74,25 @@ internal static class UpdateTests
         });
         Run("Latest release must be stable, newer, and internally consistent", delegate
         {
-            string json = ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.2.1", false, false);
+            string json = ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.3.1", false, false);
             ReleaseUpdate next = GitHubUpdateClient.ParseLatest(json, repo, Current);
-            Check(next.Available && next.Version == new Version(1, 2, 1, 0) && next.Tag == "v1.2.1", "newer stable release accepted");
-            Check(!GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.2.0", false, false), repo, Current).Available, "same release not offered");
-            Check(!GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.1.9", false, false), repo, Current).Available, "downgrade not offered");
-            Throws(delegate { GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, null, "1.2.1", true, false), repo, Current); }, "draft rejected");
-            Throws(delegate { GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, null, "1.2.1", false, true), repo, Current); }, "prerelease rejected");
-            Throws(delegate { GitHubUpdateClient.ParseLatest(json.Replace("v1.2.1", "v1.2.1-beta"), repo, Current); }, "nonstable tag rejected");
+            Check(next.Available && next.Version == new Version(1, 3, 1, 0) && next.Tag == "v1.3.1", "newer stable release accepted");
+            Check(!GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.3.0", false, false), repo, Current).Available, "same release not offered");
+            Check(!GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.2.9", false, false), repo, Current).Available, "downgrade not offered");
+            Throws(delegate { GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, null, "1.3.1", true, false), repo, Current); }, "draft rejected");
+            Throws(delegate { GitHubUpdateClient.ParseLatest(ReleaseJson(validInstaller, null, "1.3.1", false, true), repo, Current); }, "prerelease rejected");
+            Throws(delegate { GitHubUpdateClient.ParseLatest(json.Replace("v1.3.1", "v1.3.1-beta"), repo, Current); }, "nonstable tag rejected");
         });
         Run("Installer assets cannot escape the configured repository or release", delegate
         {
-            string json = ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.2.1", false, false);
-            string expected = "https://github.com/" + Repository + "/releases/download/v1.2.1/" + AssetName;
+            string json = ReleaseJson(validInstaller, "sha256:" + Hash(validInstaller), "1.3.1", false, false);
+            string expected = "https://github.com/" + Repository + "/releases/download/v1.3.1/" + AssetName;
             foreach (string changed in new[] {
-                "http://github.com/" + Repository + "/releases/download/v1.2.1/" + AssetName,
-                "https://github.com.evil.test/" + Repository + "/releases/download/v1.2.1/" + AssetName,
-                "https://github.com/untrusted/BrowserGuard/releases/download/v1.2.1/" + AssetName,
+                "http://github.com/" + Repository + "/releases/download/v1.3.1/" + AssetName,
+                "https://github.com.evil.test/" + Repository + "/releases/download/v1.3.1/" + AssetName,
+                "https://github.com/untrusted/BrowserGuard/releases/download/v1.3.1/" + AssetName,
                 "https://github.com/" + Repository + "/releases/download/v9.9.9/" + AssetName,
-                "https://name:secret@github.com/" + Repository + "/releases/download/v1.2.1/" + AssetName })
+                "https://name:secret@github.com/" + Repository + "/releases/download/v1.3.1/" + AssetName })
                 Throws(delegate { GitHubUpdateClient.ParseLatest(json.Replace(expected, changed), repo, Current); }, "asset URL must remain trusted");
             Throws(delegate { GitHubUpdateClient.ParseLatest(json.Replace("\"name\":\"" + AssetName + "\"", "\"name\":\"../" + AssetName + "\""), repo, Current); }, "asset filename traversal rejected");
         });
@@ -176,7 +176,7 @@ internal static class UpdateTests
         });
         Run("Download redirects stay on HTTPS GitHub asset hosts and cannot move metadata to another endpoint", delegate
         {
-            Uri original = new Uri("https://github.com/" + Repository + "/releases/download/v1.2.1/" + AssetName);
+            Uri original = new Uri("https://github.com/" + Repository + "/releases/download/v1.3.1/" + AssetName);
             Check(GitHubUpdateClient.AllowedDownloadRedirect(original, original), "same asset URL accepted");
             foreach (string host in new[] { "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com" })
                 Check(GitHubUpdateClient.AllowedDownloadRedirect(original, new Uri("https://" + host + "/asset?temporary=fake")), "official asset redirect allowed");

@@ -1,121 +1,46 @@
-Browser Guard Firewall 1.2.0 – Testversion, Prüfstand vom 12.12.2026
+Browser Guard Firewall 1.3.0 – Prüfstand 12.12.2026
 
-NEU GEPRÜFT IN 1.2.0
-- 13 Sitzungsschutz-Tests mit echter Engine, echten Anfragen und simulierten
-  Windows-/Firewallzuständen: kein Zeitablauf im untilLock-Modus, Sperren bei
-  Sitzungswiderruf, keine automatische Wiederfreigabe beim Entsperren, gesperrter
-  Neustart, keine gespeicherte Freigabe, unbekannte/gesperrte Sitzung verweigert,
-  Rennen während PIN-Prüfung/Firewallfreigabe und verspätete Pipe-Anfragen,
-  manuelle Sperre vor Mutex, serverseitige Sitzungsidentität, WTS-Zustandswechsel,
-  unbekannter Startzustand wird neu geprüft. Alle 13 bestanden.
-- 10 GitHub-Update-Tests mit simulierten Antworten: Repository-Parsing, stabile
-  Versionen, kein Downgrade, feste Repository-/Release-Asset-Adressen, SHA-256-
-  Digest und Manifest, tatsächliche PE-Bytes als Downloadfixture, falsche Hashes,
-  falsche Größe und ungültige Programme verweigert, ACL- und Redirect-Prüfungen.
-  Keine heruntergeladene Datei wurde ausgeführt; alle 10 Tests bestanden.
-- Acht lokale HTTP-Tests einschließlich untilLock-Weitergabe und Status ohne
-  Ablaufdatum bestanden. Admin-Funktionen bleiben im Browser nicht erreichbar.
-- Die reale WTS-Abfrage der eigenen Windows-Sitzung wurde ausschließlich
-  lesend außerhalb der Sandbox geprüft: Level1, passende Sitzung, Active0,
-  Unlocked1; der Produktionscode liefert das dazu passende Ergebnis.
-- C#5/.NET-Framework-Windows-x64-Build einschließlich separat erhöhtem
-  Update-Helfer erfolgreich. Dessen Selbstaktualisierung wurde so gestaltet,
-  dass er vor dem Überschreiben seiner eigenen EXE beendet wird.
+GEPRÜFT
+Gesamtlauf Test.ps1: 78 Verhaltens-/Integrationstests bestanden, dazu zwei
+abgetrennte COM-Regelprüfungen. Kein Test fehlgeschlagen.
+- Windows-x64-Build mit .NET Framework 4.8 / C# 5: Anwendung, Dienst,
+  Update-Helfer, Native-Messaging-Anbindung und Installer.
+- Installer-Paket gelesen, nicht ausgeführt: alle 16 eingebetteten Dateien
+  stimmen mit der Ausgabe überein. Erweiterungs-ID aus öffentlichem Schlüssel
+  passt zum Native-Host; Versionen und PNG-Symbole geprüft.
+- 18 Node-Integrationstests für die MV3-Erweiterung mit Browser-API-Mocks:
+  bestätigte Sperre, Mehrtab-Rückkehr, Wiedersperren, Navigation-Rennen,
+  Worker-Neustart, Port-Abbruch, explizite Wiederverbindung, Dienstfehler,
+  ungewählte Browser, ungültige Portaladressen und begrenzte Sitzungsspeicherung.
+- Native-Messaging-Bridge mit echten gerahmten Streams und echtem lokalen
+  TCP-PIN-Server gegen simulierten Dienst: PIN-Freigabe bis zur Windows-Sperre,
+  Statuswechsel und simuliertes Wiedersperren, abgelehnte administrative
+  Befehle und ungültige Browser/Portaladressen.
+- Engine-, Sitzungs-, PIN-Portal- und GitHub-Updatetests sind in Test.ps1
+  eingebunden; der GitHub-Workflow veröffentlicht nur nach erfolgreichem Lauf.
+- Native-Firewall-COM-Regel wird zusätzlich als abgetrenntes Regelobjekt
+  konfiguriert; die Standardtests tragen keine Regel in die Firewall ein.
 
-NEU NOCH OFFEN IN 1.2.0
-Echte Windows-Sperren und deren Dienstbenachrichtigung wurden nicht ausgelöst.
-Es gab keine Firewalländerungen und keine UAC-Updateinstallation. Das öffentliche
-Repository DerSchonWieder303/BrowserGuard wurde am 12.12.2026 angelegt; ein
-Windows-Release-Workflow baut und testet den Stand vor der Veröffentlichung.
-Der tatsächliche GitHub-Build- und Veröffentlichungsstatus ist auf der Actions-
-bzw. Releases-Seite des Repositories sichtbar. Ein echter Update-Download von
-einem dort veröffentlichten Installer ist getrennt von den Simulationstests
-zu prüfen. LambdaTester wurde nicht verändert.
+LOOPBACK-TEST
+Test.ps1 -LoopbackFirewall enthält einen optionalen echten Windows-Test nur
+für BrowserGuardLoopbackProbe.exe mit eigenen BrowserGuardFirewall.Test.*-
+Regeln, finally-Cleanup und Vergleich der vorhandenen Regeln. Kein Browser,
+keine Profilvorgabe und kein anderer Dienst werden geändert. Bei fehlender
+Erhöhung oder nicht erfüllten Firewall-Voraussetzungen wird präzise SKIP
+gemeldet, ohne Firewall-Einstellungen zu ändern. Auf diesem PC: SKIP,
+weil der verfügbare Prozess nicht als Administrator erhöht ist. Der Windows-
+Workflow versucht den isolierten Test erneut und protokolliert PASS/SKIP.
 
-NEU GEPRÜFT IN 1.1.0
-- Lokaler PIN-Server im Benutzerprozess, nur IPv4-Loopback 127.0.0.1,
-  zufälliger Port und zufälliger Freigabeschlüssel (256 Bit) im URL-Fragment.
-  Der Schlüssel wird nach Laden aus der Adresszeile entfernt und bleibt nur
-  im Arbeitsspeicher der Seite. Keine PIN in URL, Protokoll oder Browserstorage.
-- Sieben Tests gegen echte lokale TCP-Sockets mit rund 30 HTTP-Fällen bestanden:
-  Host-, Origin-, Fetch-Site- und Tokenprüfungen, begrenzte Eingabelängen,
-  doppelte Header, Transfer-Encoding, unerlaubte Methoden, Admin-Routen,
-  fremde Felder und Dateipfad-Traversal. CSP, no-store, Frame- und CORS-Schutz.
-- Edge unter Windows mit isoliertem Prüfprofil und simuliertem Dienst:
-  falsche PIN, erfolgreiche Freigabe mit Countdown, geleertes PIN-Feld,
-  sofortige Wiedersperrung und entfernter URL-Schlüssel erfolgreich geprüft.
-  Dies war ein Oberflächen-/Transporttest; keine Firewall wurde umgeschaltet.
-- Neues ICO mit 16/24/32/48/64/128/256 Pixeln, passende PNGs und SVG.
-  Native Icon-Einbettung in EXE-Dateien mit dem Windows-Compiler geprüft.
-- Browser-PIN-Seite visuell in Edge bei Desktop-Auflösung geprüft.
+NOCH NICHT ENDE-ZU-ENDE BESTÄTIGT
+- Laden der Erweiterung in einem echten Edge-/Chrome-Benutzerprofil mit
+  installiertem Dienst und aktiven Browser-Sperrregeln. API-Mock-Tests und
+  echter Loopback-Sockettest ersetzen diesen kombinierten Test nicht.
+- Dienstinstallation/-deinstallation, Standardkonto-Kommunikation unter
+  realem Dienstkonto und Wiederherstellung nach tatsächlichem Windows-
+  Sperren/Standby/Neustart. Die Zustandslogik wird mit Simulationen geprüft.
+- Verhalten fremder Sicherheitssoftware, Richtlinien und Browser-Erweiterungen.
 
-WEITERHIN OFFEN
-Die lokale PIN-Seite wurde noch nicht bei tatsächlich aktivierter eigener
-Browser-Blockregel geprüft. Drittanbieter-Firewalls, Browserisolation oder
-abweichende Loopbackregeln können ihre Erreichbarkeit beeinflussen. Die
-Windows-Oberfläche bleibt als Freigabeweg erhalten. Dienstinstallation,
-neue Startmenü-Verknüpfungen und tatsächlicher Sperrtest benötigen eine
-erhöhte Administratorfreigabe und wurden hier nicht ausgeführt.
-
-HTTPS-Navigationen werden durch die reine Firewall nicht automatisch auf die
-PIN-Seite umgeleitet; die Seite wird bewusst separat geöffnet.
-
-KORREKTUR GEGENÜBER 1.0
-Der vom Nutzer fotografierte Einrichtungsfehler wurde auf Windows reproduziert:
-Ein explizit leer gesetzter ServiceName löst bei INetFwRules.Add E_INVALIDARG
-(0x80070057, 'Der Wert liegt außerhalb des erwarteten Bereichs') aus.
-Die Eigenschaft ist für eine Browser-Programmregel optional und wird in 1.0.1
-nicht mehr gesetzt. Ein separater nativer Vergleichstest verwendet dieselbe
-Regel-Konfiguration wie der Produktionscode und ausschließlich deaktivierte
-Testregeln. Alter Code: reproduzierbar E_INVALIDARG. Korrigierter Code: kein
-Validierungsfehler mehr, ohne erhöhtes Token anschließend E_ACCESSDENIED.
-Es wurde keine Testregel gespeichert oder aktiviert. Der echte Sperrtest mit
-Administratorrechten bleibt davon getrennt und weiterhin offen.
-
-UMGEBUNG
-Windows x64, Build 26200.10248; .NET Framework Release 533509.
-Microsoft Edge 158.0.4370.61 vorhanden.
-
-BESTANDEN
-- Windows-x64-Build: Oberfläche, Hintergrunddienst und Installations-EXE.
-- 15 automatisierte Verhaltensprüfungen des echten Dienstkerns mit simuliertem
-  Firewall-Backend. Es wurden dabei keine echten Firewall-Regeln verändert.
-  Geprüft: PIN-Format, einmalige Ersteinrichtung, 5/15/30/60-Minuten-Freigaben,
-  sofortige Sperre, automatischer Ablauf ohne Oberfläche, gesperrter Dienst-
-  Neustart, persistente Fehlversuchssperre, PIN-Wechsel, Browserauswahl,
-  Rücknahme bei fehlgeschlagener Freigabe, deaktivierte Firewall, erneuter
-  Sperrversuch nach Fehler, Erkennung veränderter Regeln, beschädigte
-  Konfiguration, Administratorprüfung der Dienstanfragen, parallele Einrichtung
-  und begrenzte/fehlerhafte Transportnachrichten. Mehrere Aspekte pro Testfall.
-- PIN-Prüfwert mit PBKDF2-SHA256/210000 Iterationen. Der .NET-Prüfwert wurde
-  zusätzlich unabhängig mit Node.js crypto.pbkdf2Sync abgeglichen.
-- Direkte Windows-Firewall-COM-Schnittstelle: lesender Zugriff und Status aller
-  drei Netzwerkprofile außerhalb der eingeschränkten Sandbox geprüft.
-- Der vorhandene Edge-Programmpfad und seine Herausgebersignatur wurden durch
-  den tatsächlichen Browserpfad-Validator erfolgreich geprüft.
-- Windows-Oberfläche gestartet und visuell geprüft. Fehlender Dienst wird
-  erkannt; die Anwendung behauptet in diesem Fall keinen aktiven Schutz.
-- Installer-Paket enthält die beiden ausführbaren Programme, Anleitung und
-  diesen Prüfbericht; vollständiger Quellcode liegt im ZIP bei.
-
-NOCH OFFEN
-Der echte Ende-zu-Ende-Sperrtest und die Dienstinstallation wurden nicht
-ausgeführt. Das verfügbare Windows-Token ist nicht als Administrator erhöht.
-Der vorbereitete Test verweigerte deshalb bereits vor jeder Regeländerung
-seine Ausführung. Administratorrechte sind hierfür erforderlich.
-
-Noch nicht unter realem Dienstkonto geprüft sind insbesondere:
-- Dienstinstallation, -start, -entfernung und Kommunikation vom Standardkonto.
-- Wirksames Sperren/Freigeben und Wiedersperren echter Browserverbindungen.
-- Automatischer Windows-Neustart, Standby und Dienstwiederherstellung.
-
-Auf dem PC wurde kein Browser gesperrt, kein Dienst installiert und keine
-Firewall-Regel angelegt. Diese Ausgabe ist entsprechend eine Testversion.
-
-VORBEREITETER ADMINISTRATORTEST (nur Prüfprogramm)
-Im Quellcode unter tests liegen NetworkProbe.cs und LiveFirewallTest.cs.
-Der Live-Test verwendet eine zufällige Gruppe BrowserGuardFirewall.Test.* und
-ausschließlich BrowserGuardProbe.exe. Er prüft Verbindung -> Sperre -> Freigabe
--> Wiedersperre und entfernt die eigenen Testregeln anschließend im finally-
-Block. Vorher/nachher werden die bestehenden Regeln verglichen. Ist bereits
-vorher keine direkte TCP/443-Verbindung möglich, werden keine Regeln angelegt.
+Auf diesem PC wurden keine echten Browser gesperrt und kein Dienst installiert.
+Die EXE-Dateien sind nicht digital signiert. Automatische PIN-Weiterleitung
+ist nur bei geladener, verbundener Edge-/Chrome-Erweiterung verfügbar.
+Ohne Erweiterung bleiben Firewall und manuelle PIN-Freigabe nutzbar.

@@ -1,4 +1,4 @@
-param([switch]$LiveFirewall, [switch]$ValidateRuleStore)
+param([switch]$LiveFirewall, [switch]$ValidateRuleStore, [switch]$LoopbackFirewall)
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $testRoot = Join-Path $PSScriptRoot 'tests'
@@ -27,6 +27,24 @@ if ($LASTEXITCODE -ne 0) { throw 'Sitzungstest fehlgeschlagen.' }
 if ($LASTEXITCODE -ne 0) { throw 'Update-Tests konnten nicht gebaut werden.' }
 & (Join-Path $binaries 'UpdateTests.exe')
 if ($LASTEXITCODE -ne 0) { throw 'Update-Test fehlgeschlagen.' }
+& $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'NativeHostTests.exe')) /main:NativeBrowserHostTests @refs @common (Join-Path $PSScriptRoot 'Protocol.cs') (Join-Path $PSScriptRoot 'BrowserPinServer.cs') (Join-Path $PSScriptRoot 'NativeBrowserHost.cs') (Join-Path $testRoot 'NativeBrowserHostTests.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Native-Bridge-Tests konnten nicht gebaut werden.' }
+& (Join-Path $binaries 'NativeHostTests.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Native-Bridge-Test fehlgeschlagen.' }
+& $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'NativeBridgeIntegrationTests.exe')) /main:NativeBridgeIntegrationTests @refs @common (Join-Path $PSScriptRoot 'Protocol.cs') (Join-Path $PSScriptRoot 'BrowserPinServer.cs') (Join-Path $PSScriptRoot 'NativeBrowserHost.cs') (Join-Path $testRoot 'NativeBridgeIntegrationTests.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Native-Bridge-Integrationstest konnte nicht gebaut werden.' }
+& (Join-Path $binaries 'NativeBridgeIntegrationTests.exe') (Join-Path $PSScriptRoot 'portal')
+if ($LASTEXITCODE -ne 0) { throw 'Native-Bridge-Integrationstest fehlgeschlagen.' }
+& node --test (Join-Path $testRoot 'extension.test.cjs')
+if ($LASTEXITCODE -ne 0) { throw 'Browser-Erweiterungstest fehlgeschlagen. Node.js 18 oder neuer wird benötigt.' }
+if ($LoopbackFirewall) {
+    & $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'BrowserGuardLoopbackProbe.exe')) (Join-Path $testRoot 'LoopbackProbe.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'Loopback-Prüfprogramm konnte nicht gebaut werden.' }
+    & $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'LoopbackFirewallTest.exe')) @refs @common (Join-Path $testRoot 'LoopbackFirewallTest.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'Loopback-Firewalltest konnte nicht gebaut werden.' }
+    & (Join-Path $binaries 'LoopbackFirewallTest.exe') (Join-Path $binaries 'BrowserGuardLoopbackProbe.exe')
+    if ($LASTEXITCODE -ne 0) { throw 'Loopback-Firewalltest fehlgeschlagen.' }
+}
 if ($LiveFirewall) {
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Der optionale Live-Test benötigt eine als Administrator gestartete PowerShell.' }

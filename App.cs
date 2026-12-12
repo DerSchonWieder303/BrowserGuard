@@ -174,6 +174,14 @@ namespace BrowserGuardFirewall
             browsers.Controls.Add(browserList);
             browserPath.Font = new Font("Segoe UI", 8); browserPath.ForeColor = Muted; browserPath.SetBounds(22, 222, 390, 34); browserPath.AutoEllipsis = true; browserPath.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; browsers.Controls.Add(browserPath);
             ConfigureButton(browse, "Browser hinzufügen …", false); browse.SetBounds(22, 265, 186, 36); browse.Click += delegate { SelectBrowser(); }; browsers.Controls.Add(browse);
+            var extensionSetup = new Button();
+            ConfigureButton(extensionSetup, "PIN-Weiterleitung einrichten", false); extensionSetup.SetBounds(216, 265, 218, 36);
+            extensionSetup.Click += delegate
+            {
+                try { Process.Start(new ProcessStartInfo { FileName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ERWEITERUNG.txt"), UseShellExecute = true }); }
+                catch { ShowFeedback("Die Anleitung fehlt. Lade in Edge/Chrome den installierten extension-Ordner als entpackte Erweiterung. Die Schritte stehen auch im GitHub-Release.", true); }
+            };
+            browsers.Controls.Add(extensionSetup);
             ConfigureButton(saveBrowsers, "Auswahl speichern", true); saveBrowsers.SetBounds(22, 309, 186, 36); saveBrowsers.Click += async delegate { await SaveBrowsers(); }; browsers.Controls.Add(saveBrowsers);
             ConfigureButton(elevate, "Als Administrator einrichten", false); elevate.SetBounds(216, 309, 218, 36); elevate.Click += delegate { RelaunchElevated(); }; browsers.Controls.Add(elevate);
             body.Controls.Add(browsers, 0, 1);

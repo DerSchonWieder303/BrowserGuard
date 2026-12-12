@@ -1,5 +1,7 @@
 dist/
 dist-*/
+extension/icons/*.png
+extension-public-key.json
 tests/bin/
 tests/run-data/
 tests/session-data/

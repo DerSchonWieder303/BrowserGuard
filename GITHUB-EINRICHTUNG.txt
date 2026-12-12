@@ -1,27 +1,18 @@
-GitHub-Einrichtung für Browser Guard 1.2.0
+GitHub für Browser Guard 1.3.0
 
-Vorgesehenes Konto: DerSchonWieder303
-Vorgesehenes Repository: DerSchonWieder303/BrowserGuard
+Repository: https://github.com/DerSchonWieder303/BrowserGuard
+Releases: https://github.com/DerSchonWieder303/BrowserGuard/releases
 
-Das öffentliche Repository wurde am 12.12.2026 angelegt:
-https://github.com/DerSchonWieder303/BrowserGuard
-Das getrennte Projekt LambdaTester bleibt unverändert.
+Actions -> Windows release -> Run workflow -> main baut und testet Windows
+und die Browser-Erweiterung und veröffentlicht die Version aus ProductInfo.cs.
+Ein vorhandener Release wird nicht überschrieben. Alternativ kann ein
+passender v<Versionsnummer>-Tag gepusht werden.
 
-Quellcode, Tests und Veröffentlichungsworkflow gehören an die Repository-
-Wurzel. Die Verbindung hat Schreibzugriff auf das neu angelegte Repository.
-Unter Actions -> Windows release kann ein Build manuell gestartet werden.
-Ein passender v<Versionsnummer>-Tag startet den Workflow ebenfalls.
+Vor einem neuen Release Version und Assemblyattribute, Anleitung, Release-
+Hinweise und Prüfbericht aktualisieren. Der Workflow benötigt nur den
+GitHub-eigenen Repository-Token; keine privaten Schlüssel gehören in den Code.
 
-Das separate BrowserGuard-GitHub-Projekt-1.2.0.zip enthält Projektdateien direkt
-an der ZIP-Wurzel. Bei manueller Übernahme müssen insbesondere .github/workflows
-und die übrigen Dateien an die Repository-Wurzel; nicht in einen Unterordner.
-
-Nach bestandenen Tests erstellt der Workflow Installer und SHA256.txt und
-veröffentlicht die Assets im zugehörigen stabilen GitHub-Release.
-Die Update-Quelle der Anwendung bleibt DerSchonWieder303/BrowserGuard.
-Zukünftige Releases benötigen eine höhere Version in ProductInfo.cs und
-passende Versionsattribute sowie aktualisierte Release-Hinweise.
-
-Das Update-Menü verwendet ausschließlich öffentliche Releases. Ein persönlicher
-GitHub-Schlüssel wird weder verlangt noch in der Anwendung eingebettet.
-Die öffentliche Quelle lässt sich später als Administrator in der App ändern.
+Die App-Update-Prüfung verwendet das neueste stabile öffentliche GitHub-Release.
+Das Installer-Asset heißt BrowserGuard-Installation.exe; SHA256.txt enthält
+die zugehörige SHA-256-Prüfsumme. Die Erweiterung liegt im Installer und
+zusätzlich im Release-ZIP BrowserGuard-Erweiterung-<Version>.zip.

@@ -1,10 +1,16 @@
-Browser Guard Firewall 1.2.0 – ohne Store
+Browser Guard Firewall 1.3.0 – ohne Store
 Windows 10/11, 64 Bit, .NET Framework 4.8
 
 Diese Anwendung sperrt die Netzwerkverbindungen ausgewählter Browser über
 eigene Regeln der Windows-Firewall. Eine sechsstellige PIN hebt diese Regeln
 für 5, 15, 30 oder 60 Minuten auf. Nach Ablauf sperrt der Windows-Dienst
 automatisch wieder, auch wenn die Oberfläche geschlossen wurde.
+
+NEU IN 1.3.0: AUTOMATISCHE PIN-SEITE
+Die optionale Erweiterung für Edge und Chrome öffnet bei gesperrtem Zugriff
+die lokale PIN-Seite im Tab und kehrt nach PIN-Freigabe zur gewünschten
+Adresse zurück. Einmal im Browser als entpackte Erweiterung laden.
+Die Schritte und Grenzen stehen in ERWEITERUNG.txt.
 
 NEU IN 1.2.0: FREIGABE BIS ZUR WINDOWS-SPERRE
 In der Windows-App und auf der lokalen PIN-Seite steht zusätzlich zu den
@@ -74,7 +80,8 @@ eine PIN-Seite ersetzen. Beim direkten Aufrufen einer gesperrten Webseite
 bleibt daher die Browser-Verbindungsfehlerseite sichtbar. Die PIN-Seite wird
 über Browser Guard bzw. dessen Startmenü-Verknüpfung geöffnet. Eine automatische
 Umleitung jeder gesperrten Webseite würde eine zusätzliche Browser-Erweiterung
-oder eine andere Browserintegration erfordern; diese Version benötigt keine.
+oder eine andere Browserintegration erfordern. Ab 1.3.0 ist die optionale
+Erweiterung für Edge/Chrome enthalten; Einrichtung siehe ERWEITERUNG.txt.
 
 Die lokale Freigabeseite läuft ausschließlich unter 127.0.0.1 auf einem
 zufälligen Port. PIN-Eingaben werden nur an den lokalen Windows-Dienst
@@ -129,9 +136,10 @@ dieser Browser sind ebenfalls betroffen. Windows kann lokalen Loopback-Verkehr
 ausnehmen. Bereits geladene oder zwischengespeicherte Inhalte sind keine neuen
 Netzwerkverbindungen und können noch sichtbar sein.
 
-Die PIN-Abfrage steht in der Windows-App und auf der separat geöffneten lokalen
-PIN-Seite zur Verfügung. Beim direkten Aufruf einer gesperrten Internetseite
-erscheint weiterhin die Browser-Verbindungsfehlerseite. Es gibt keine
+Die PIN-Abfrage steht in der Windows-App und auf der lokalen PIN-Seite zur
+Verfügung. Mit der verbundenen Edge-/Chrome-Erweiterung wird die lokale Seite
+automatisch im Tab geöffnet. Ohne Erweiterung erscheint bei direktem Aufruf
+einer gesperrten Internetseite die Browser-Verbindungsfehlerseite. Es gibt keine
 Ausnahmeliste für einzelne Webseiten.
 
 GRENZEN

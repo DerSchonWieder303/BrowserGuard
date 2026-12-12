@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Browser Guard</title><link rel="stylesheet" href="popup.css"><script src="popup.js" defer></script></head><body>
+<header><img src="icons/icon48.png" width="40" height="40" alt=""><div><strong>Browser Guard</strong><small>Lokale PIN-Seite · Windows</small></div></header>
+<main><section class="state" aria-live="polite"><span id="status-badge">Verbindung wird geprüft</span><h1 id="status-title">Einen Moment bitte</h1><p id="status-description">Browser Guard verbindet sich mit der Windows-Anwendung.</p></section>
+<label class="toggle"><span><strong>Automatische PIN-Seite aktiv</strong><small>Bei gesperrtem Browserzugriff weiterleiten</small></span><input id="enabled" type="checkbox" role="switch" checked disabled></label>
+<button id="open-portal" class="primary" type="button" disabled>PIN-Seite öffnen</button><button id="reconnect" class="secondary" type="button">Erneut verbinden</button>
+<p id="feedback" role="status" aria-live="polite" hidden></p>
+<details><summary>Einrichtung und Hilfe</summary><ol><li>Browser Guard für Windows installieren und diesen Browser auswählen.</li><li>Die Erweiterung einmal über „Entpackte Erweiterung laden“ hinzufügen.</li><li>Hier auf „Erneut verbinden“ klicken.</li><li>Ist die PIN-Seite nach dem Neuladen abgelaufen, hier erneut „PIN-Seite öffnen“ wählen.</li></ol></details>
+<footer>Die Windows-Firewall setzt die Sperre durch. Diese Erweiterung öffnet die PIN-Seite und stellt danach Ihre zuvor geöffneten Webseiten wieder her.</footer></main></body></html>

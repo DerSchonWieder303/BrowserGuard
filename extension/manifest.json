@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Guard – PIN-Seite",
+  "version": "1.3.0",
+  "description": "Öffnet bei gesperrtem Browserzugriff die lokale Browser-Guard-PIN-Seite. Benötigt Browser Guard für Windows.",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyOkT2cUXZjzinYPMB2g+ghshrffYKYobn8E/hjSZ4kJf0hPZDmDWuEFFAGIGscIV6N6+fXkJ9V8T3MNhiB1P9xuIySP914TSbC1JHdl1z5Pe8KIkEQ7F2yPTazAMu38k+v8O8uVdhXmT64w2QC15Ocix6Z7MDtigv0GNj6MBZ5vtvpcFpEM52qrSTbHNIENbu9X/HOmZv+nUanc15JyGkWuLIhRnK0SWUIc/UB3HLj+IvKznOQ7ZRpFtxuFHWDHKm91tb0iJJ3l5IuZ/xQtCkvYP5meGj3LPbgE4uAzjXlRuSG+1EdYC7f/Vfsb7juNPnoO8FIsxM+vvCHOXhoFAYQIDAQAB",
+  "permissions": ["nativeMessaging", "webNavigation", "tabs", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Browser Guard",
+    "default_popup": "popup.html",
+    "default_icon": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"}
+  },
+  "icons": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
+  "content_security_policy": {"extension_pages":"script-src 'self'; object-src 'none'; base-uri 'none'"}
+}

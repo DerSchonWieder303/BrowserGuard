@@ -1,14 +1,17 @@
-Browser Guard Firewall 1.2.0
+Browser Guard Firewall 1.3.0
 
-- Neue Freigabe 'Bis zur PC-Sperre' in Windows-App und lokaler Browser-PIN-Seite.
-- Freigabe endet bei Windows-Sperre, Abmeldung, Sitzungstrennung, Standby und
-  Dienst-/PC-Neustart. Windows-Entsperren stellt sie nicht automatisch wieder her.
-- Serverseitige Prüfung der aktiven Windows-Sitzung und Schutz gegen verspätete
-  PIN-Anfragen während einer Sperre.
-- GitHub-Releases-Updates mit administrativ verwalteter Quelle, Versionsprüfung,
-  SHA-256-Abgleich und geschütztem Download durch einen separaten Update-Helfer.
-- PIN und Browserauswahl bleiben bei Aktualisierungen erhalten.
+Neu: automatische lokale PIN-Seite für Microsoft Edge und Google Chrome.
+- Eine Browser-Erweiterung leitet gesperrte HTTP(S)-Tabs zur lokalen PIN-Seite.
+- Nach erfolgreicher Freigabe wird die ursprüngliche Adresse wieder geöffnet.
+- Lokale Native-Messaging-Anbindung ohne Administratorrechte für den Alltag.
+- Installer enthält Erweiterung und registriert die Anbindung für Edge/Chrome.
+- Erweiterung einmal manuell als entpackte Erweiterung laden (ohne Store);
+  Anleitung ERWEITERUNG.txt und README beachten.
+- Die Firewall setzt den Schutz weiterhin unabhängig von der Erweiterung durch.
+- Zeitfreigabe, Freigabe bis zur PC-Sperre und GitHub-Updates bleiben verfügbar.
 
-Diese Ausgabe bleibt eine Testversion. Tatsächlicher Windows-Sperr-/Firewall-
-Integrationstest, UAC-Updateinstallation und GitHub-Veröffentlichung müssen
-an der realen Installation bzw. dem eingerichteten Repository geprüft werden.
+Update: Browser Guard vollständig beenden und Edge/Chrome schließen oder
+die Erweiterung deaktivieren. Installer starten, 'Installieren / aktualisieren'
+wählen und die Erweiterung anschließend neu laden. PIN und Auswahl bleiben.
+
+Prüfstand und verbleibende Grenzen: PRUEFBERICHT.txt.

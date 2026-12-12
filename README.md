@@ -1,45 +1,41 @@
 # Browser Guard Firewall
 
-Windows-Anwendung für PIN-geschützte Netzwerkfreigaben ausgewählter Browser, ohne Store. Version 1.2.0 ergänzt die Freigabe bis zur nächsten Windows-Sperre und eine Update-Prüfung über öffentliche GitHub Releases.
+PIN-geschützte Netzwerkfreigabe ausgewählter Windows-Browser, ohne Store. Version **1.3.0** ergänzt eine Erweiterung für Edge und Chrome: Bei aktiver Sperre erscheint die lokale PIN-Seite im Tab, nach der Freigabe kehrt der Tab zur gewünschten Webseite zurück.
 
-## Bedienung
+## Installation und automatische PIN-Seite
 
-`BrowserGuard-Installation.exe` als Administrator ausführen. Die Windows-Oberfläche dient zur Ersteinrichtung, Browserauswahl und PIN-Freigabe. Die lokale Browser-PIN-Seite ist zusätzlich über die Anwendung oder die Startmenü-Verknüpfung erreichbar.
+1. Den [Installer des aktuellen Releases](https://github.com/DerSchonWieder303/BrowserGuard/releases/latest/download/BrowserGuard-Installation.exe) herunterladen und als Administrator starten. Vor einem Update Browser Guard vollständig beenden und Edge/Chrome schließen oder die Erweiterung deaktivieren.
+2. In der Windows-Oberfläche die sechsstellige PIN und die zu schützenden Browser einrichten. Eine vorhandene PIN und Browserauswahl bleiben beim Update erhalten.
+3. In Edge `edge://extensions` oder Chrome `chrome://extensions` öffnen, **Entwicklermodus** aktivieren und **Entpackte Erweiterung laden** wählen. Den installierten Ordner `C:\Program Files\BrowserGuard Firewall\extension` auswählen. Die Erweiterung muss in jedem verwendeten Browserprofil geladen werden.
+4. Im Erweiterungssymbol Verbindung und Schutzstatus prüfen. Nur die in Browser Guard ausgewählten Browser werden umgeleitet.
 
-Freigaben sind für 5, 15, 30 oder 60 Minuten oder bis zur nächsten Windows-Sperre möglich. Sperren, Abmelden, Sitzungstrennung, Standby und Dienstneustart widerrufen die Freigabe. Nach dem Entsperren ist die PIN erneut erforderlich.
+Die Erweiterung ist ohne Store erhältlich. Der Installer registriert die lokale Browseranbindung; die Bestätigung zum Laden der Erweiterung erfolgt einmal im Browser. Nach einem weiteren App-Update die Erweiterung auf der Erweiterungsseite neu laden. Details stehen in [ERWEITERUNG.txt](ERWEITERUNG.txt).
 
-Die Firewall ersetzt gesperrte HTTPS-Seiten nicht automatisch durch eine PIN-Seite. Der Schutz gilt für die ausgewählten Programmpfade. Lokale Administratoren können Dienst und Regeln ändern. Weitere Grenzen und der tatsächliche Prüfstand stehen in `ANLEITUNG.txt` und `PRUEFBERICHT.txt`.
+Ohne Erweiterung lässt sich die lokale PIN-Seite weiterhin über die Windows-Anwendung oder die Startmenü-Verknüpfung öffnen. Die Firewall ersetzt HTTPS-Seiten selbst nicht durch eine PIN-Seite.
 
-## Windows-Build und Tests
+## Freigabe und Grenzen
 
-Benötigt Windows x64 und .NET Framework 4.8. Keine zusätzlichen Build-Pakete notwendig.
+Freigabe für 5, 15, 30 oder 60 Minuten oder bis zur nächsten Windows-Sperre. Windows-Sperren, Abmelden, Sitzungstrennung, Standby und Dienstneustart widerrufen die Freigabe. Danach ist die PIN erneut erforderlich.
+
+Die Windows-Firewall setzt die Sperre unabhängig von der Erweiterung durch. Deaktivieren der Erweiterung beendet nur die automatische PIN-Seite. Gespeicherte oder offline verfügbare Webseiten werden damit nicht verborgen. Geschützt werden die ausgewählten Programmpfade. Lokale Administratoren können Dienst und Regeln ändern.
+
+Die Erweiterung verarbeitet Webadressen für die Rückkehr zum gewünschten Tab ausschließlich lokal und vorübergehend im Browser-Sitzungsspeicher. PIN-Eingabe und Prüfung bleiben auf dem PC. Es gibt keine Telemetrie. GitHub wird nur für die manuelle Update-Prüfung verwendet.
+
+## Bauen und prüfen
+
+Windows 10/11 x64, .NET Framework 4.8 und PowerShell. Für die Erweiterungstests zusätzlich Node.js 18 oder neuer.
 
 ```powershell
-./Build.ps1 -Destination ./dist
+./GenerateIcon.ps1
+./GenerateExtensionIcons.ps1
 ./Test.ps1
+./Build.ps1
 ```
 
-`Build.ps1` erzeugt fehlende Icons mit `GenerateIcon.ps1` und stellt die Bilder für die lokale Browser-PIN-Seite bereit. Die Symbole werden aus Textquellcode gezeichnet; binäre Icon-Dateien müssen nicht ins Repository eingecheckt werden.
+Icons werden aus lokalem Zeichencode erzeugt. Die Standardtests verändern weder Windows-Firewall noch Dienstinstallation. Der Prüfbericht benennt echte Prüfungen und offene Ende-zu-Ende-Tests. Der optionale Loopback-Test verwendet ausschließlich ein eigenes Prüfprogramm und eigene temporäre Firewallregeln.
 
-Die Standardtests verwenden simulierte Firewall- und Sitzungszustände. Sie sperren weder den PC noch Browser. Ein optionaler `./Test.ps1 -LiveFirewall` benötigt erhöhte Administratorrechte und verwendet ausschließlich ein separates Prüfprogramm.
+## GitHub-Release und Updates
 
-## GitHub-Updates
+Repository: [DerSchonWieder303/BrowserGuard](https://github.com/DerSchonWieder303/BrowserGuard). Die App sucht nach neueren stabilen GitHub Releases und prüft den Installer anhand SHA-256. Der geschützte Update-Helfer benötigt die Windows-Administratorfreigabe. Die EXE-Dateien besitzen noch keine digitale Herausgebersignatur.
 
-Öffentliches Repository: [DerSchonWieder303/BrowserGuard](https://github.com/DerSchonWieder303/BrowserGuard). Die Quelle kann in der App unter **GitHub-Updates** durch einen Administrator geändert werden. Standardbenutzer dürfen prüfen und mit Windows-Administratorfreigabe den fest installierten Update-Helfer starten. Ein Update wird erst angeboten, wenn dort ein neueres stabiles Release mit Installer veröffentlicht ist.
-
-Der Helfer lädt und prüft das neueste stabile Release im geschützten ProgramData-Ordner. Er akzeptiert ausschließlich den Installer desselben Repositories und Releases, prüft SHA-256 und öffnet anschließend die Einrichtung. Eine Prüfsumme über GitHub ersetzt keine unabhängige Herausgebersignatur. Die EXE-Dateien sind bislang nicht digital signiert.
-
-Ein Release enthält mindestens `BrowserGuard-Installation.exe` und `SHA256.txt`. GitHubs SHA-256-Asset-Digest wird bevorzugt; fehlt er, wird die Prüfsummendatei desselben Releases verwendet. Vorabversionen und Downgrades werden nicht angeboten.
-
-## Release veröffentlichen
-
-Die Workflow-Datei **Windows release** erzeugt zunächst die Icons, führt die Tests aus und baut anschließend auf einem GitHub-Windows-Runner. Sie lässt sich im Repository unter **Actions → Windows release → Run workflow** manuell starten. Wähle den Branch mit dem gewünschten Quellstand. Der Workflow liest die Version aus `ProductInfo.cs`, veröffentlicht beispielsweise `v1.2.0` und erstellt den zugehörigen Tag am ausgewählten Commit automatisch. Ein vorhandener gleichnamiger Release wird nicht überschrieben.
-
-Alternativ startet ein gepushter Tag `v<Version>` den Workflow. In diesem Fall muss der Tag bereits existieren und exakt mit `ProductInfo.cs` übereinstimmen:
-
-```text
-git tag v1.2.0
-git push origin v1.2.0
-```
-
-Vor einem weiteren Release müssen `ProductInfo.cs`, Versionsattribute, `README.md`, Anleitung und Release-Hinweise aktualisiert werden. GitHub Actions verwendet den eingebauten, auf das Repository begrenzten Token; es wird kein persönlicher Zugangsschlüssel in der App gespeichert.
+**Actions → Windows release → Run workflow** testet und baut den ausgewählten Branch und veröffentlicht den zur Version in `ProductInfo.cs` passenden Tag. Bereits vorhandene Releases werden nicht überschrieben. Alternativ startet ein gepushter `v<Versionsnummer>`-Tag den Workflow. Versionsattribute und Release-Hinweise müssen übereinstimmen.
