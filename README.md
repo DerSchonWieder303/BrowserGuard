@@ -11,7 +11,7 @@ Für die automatische PIN-Seite in Edge/Chrome einmal die Erweiterung laden: auf
 ## Aktualisieren ab 1.4.0
 
 1. In Browser Guard **GitHub-Updates → Auf Updates prüfen → Update installieren** wählen.
-2. Die Windows-Administratorfreigabe bestätigen. Download und SHA-256-Prüfung erfolgen vor dem Prozessabschluss.
+2. Die Windows-Administratorfreigabe bestätigen. Download und SHA-256-Prüfung erfolgen vor dem Dateiaustausch.
 3. Danach laufen Einrichtung, Schließen der eigenen Programme, Dateiaustausch und Dienstneustart automatisch. Die Oberfläche wird über den vorhandenen Benutzer-Desktop wieder geöffnet, wenn die Aktualisierung aus der App kam oder ein eigenes Fenster geschlossen wurde. Fehlt der Desktop-Shellzugriff, bleibt der Knopf **Oberfläche öffnen** verfügbar.
 
 Die Browser-Anbindung wird währenddessen pausiert, damit die Erweiterung keinen neuen Helfer während des Austauschs startet. Nur Prozesse an den exakten eigenen Installationspfaden werden geschlossen; fremde gleichnamige Programme sowie Browser werden nicht beendet. Reagiert ein eigener Prozess nicht auf das normale Schließen, beendet ihn die Einrichtung nach einer kurzen Wartezeit. Kann das Ende nicht bestätigt werden, beginnt kein Dateiaustausch.
