@@ -4,7 +4,7 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $testRoot = Join-Path $PSScriptRoot 'tests'
 $binaries = Join-Path $testRoot 'bin'
 New-Item -ItemType Directory -Force -Path $binaries | Out-Null
-$common = @((Join-Path $PSScriptRoot 'Core.cs'),(Join-Path $PSScriptRoot 'FirewallBackend.cs'),(Join-Path $PSScriptRoot 'WindowsSessionGuard.cs'))
+$common = @((Join-Path $PSScriptRoot 'Core.cs'),(Join-Path $PSScriptRoot 'FirewallBackend.cs'),(Join-Path $PSScriptRoot 'WindowsSessionGuard.cs'),(Join-Path $PSScriptRoot 'ProductInfo.cs'))
 $refs = @('/r:System.Core.dll','/r:System.Runtime.Serialization.dll','/r:Microsoft.CSharp.dll')
 & $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'EngineTests.exe')) @refs @common (Join-Path $PSScriptRoot 'Protocol.cs') (Join-Path $testRoot 'TestRunner.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Test-Build fehlgeschlagen.' }
@@ -27,6 +27,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Sitzungstest fehlgeschlagen.' }
 if ($LASTEXITCODE -ne 0) { throw 'Update-Tests konnten nicht gebaut werden.' }
 & (Join-Path $binaries 'UpdateTests.exe')
 if ($LASTEXITCODE -ne 0) { throw 'Update-Test fehlgeschlagen.' }
+& $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'UpdateProcessLifecycleTests.exe')) /main:UpdateProcessLifecycleTests (Join-Path $PSScriptRoot 'UpdateProcessLifecycle.cs') (Join-Path $testRoot 'UpdateProcessLifecycleTests.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Prozessabschluss-Tests konnten nicht gebaut werden.' }
+& (Join-Path $binaries 'UpdateProcessLifecycleTests.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Prozessabschluss-Test fehlgeschlagen.' }
+& $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'UpdateOrchestrationTests.exe')) /main:UpdateOrchestrationTests @refs @common (Join-Path $PSScriptRoot 'Protocol.cs') (Join-Path $PSScriptRoot 'BrowserPinServer.cs') (Join-Path $PSScriptRoot 'NativeBrowserHost.cs') (Join-Path $PSScriptRoot 'UpdateMaintenance.cs') (Join-Path $PSScriptRoot 'UpdateProcessLifecycle.cs') (Join-Path $testRoot 'UpdateOrchestrationTests.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Update-Ablauftests konnten nicht gebaut werden.' }
+& (Join-Path $binaries 'UpdateOrchestrationTests.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Update-Ablauftest fehlgeschlagen.' }
 & $compiler /nologo /langversion:5 /optimize+ /platform:x64 /target:exe ('/out:'+(Join-Path $binaries 'NativeHostTests.exe')) /main:NativeBrowserHostTests @refs @common (Join-Path $PSScriptRoot 'Protocol.cs') (Join-Path $PSScriptRoot 'BrowserPinServer.cs') (Join-Path $PSScriptRoot 'NativeBrowserHost.cs') (Join-Path $testRoot 'NativeBrowserHostTests.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Native-Bridge-Tests konnten nicht gebaut werden.' }
 & (Join-Path $binaries 'NativeHostTests.exe')

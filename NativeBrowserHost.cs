@@ -16,6 +16,8 @@ namespace BrowserGuardFirewall
         public const string HostName = "com.browserguard.bridge";
         public const string ExtensionId = "phahcjjgebimejjgablkgidoahjmhfpb";
         public const string AllowedOrigin = "chrome-extension://" + ExtensionId + "/";
+        public const string NativeManifestName = "browserguard-native-host.json";
+        public const string BackupManifestName = "browserguard-native-host.json.update-backup";
     }
 
     [DataContract]
@@ -29,6 +31,8 @@ namespace BrowserGuardFirewall
     [DataContract]
     public sealed class NativeBrowserReply
     {
+        public NativeBrowserReply() { AppVersion = ProductInfo.Version; }
+        [DataMember(Name = "appVersion")] public string AppVersion { get; set; }
         [DataMember(Name = "id")] public string Id { get; set; }
         [DataMember(Name = "ok")] public bool Ok { get; set; }
         [DataMember(Name = "error")] public string Error { get; set; }
@@ -434,6 +438,7 @@ namespace BrowserGuardFirewall
             // Chromium provides the exact calling extension origin as argument 0.
             // Optional --parent-window is deliberately unused: no native UI launches.
             if (args == null || args.Length == 0 || !NativeBrowserHost.IsAllowedOrigin(args[0])) return 1;
+            if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, BrowserBridgeInfo.BackupManifestName))) return 1;
             string browserPath = BrowserCallerResolver.ResolveCurrentBrowserPath();
             if (String.IsNullOrWhiteSpace(browserPath)) return 1;
             try

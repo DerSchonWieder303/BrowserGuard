@@ -1,189 +1,52 @@
-Browser Guard Firewall 1.3.1 – ohne Store
-Windows 10/11, 64 Bit, .NET Framework 4.8
+Browser Guard Firewall 1.4.0 – Windows 10/11 x64 ohne Store
 
-Diese Anwendung sperrt die Netzwerkverbindungen ausgewählter Browser über
-eigene Regeln der Windows-Firewall. Eine sechsstellige PIN hebt diese Regeln
-für 5, 15, 30 oder 60 Minuten auf. Nach Ablauf sperrt der Windows-Dienst
-automatisch wieder, auch wenn die Oberfläche geschlossen wurde.
+EINRICHTUNG
+BrowserGuard-Installation.exe als Administrator öffnen, 'Installieren /
+aktualisieren' wählen und in Browser Guard die sechsstellige PIN und die
+geschützten Browser festlegen. Andere Programme behalten ihren Netzwerkzugriff.
+Für die Browser-PIN-Seite die Schritte in ERWEITERUNG.txt ausführen.
 
-NEU IN 1.3.0: AUTOMATISCHE PIN-SEITE
-Die optionale Erweiterung für Edge und Chrome öffnet bei gesperrtem Zugriff
-die lokale PIN-Seite im Tab und kehrt nach PIN-Freigabe zur gewünschten
-Adresse zurück. Einmal im Browser als entpackte Erweiterung laden.
-Die Schritte und Grenzen stehen in ERWEITERUNG.txt.
+AKTUALISIEREN AB 1.4.0
+In Browser Guard 'GitHub-Updates', 'Auf Updates prüfen', 'Update installieren'
+wählen und die Windows-Administratorfreigabe bestätigen. Danach werden der
+Installer aus dem neuesten stabilen Release geladen und SHA-256-geprüft.
+Erst nach erfolgreicher Prüfung schließt die Einrichtung die eigenen
+Browser-Guard-Fenster und Helfer automatisch. Ein nicht reagierender eigener
+Prozess wird nach Wartezeit beendet. Browser und fremde Programme bleiben offen.
+Die Browser-Anbindung wird zum Austausch pausiert, der Dienst kontrolliert
+gestoppt, die Dateien ersetzt und der Dienst neu gestartet. PIN und Browser-
+auswahl bleiben erhalten, aktive PIN-Freigaben werden dabei widerrufen.
+Bei Fehlern wird die bisherige Installation nach Möglichkeit wiederhergestellt.
+Eine nicht bestätigte Prozessbeendigung verhindert den Dateiaustausch.
 
-NEU IN 1.2.0: FREIGABE BIS ZUR WINDOWS-SPERRE
-In der Windows-App und auf der lokalen PIN-Seite steht zusätzlich zu den
-Zeitfreigaben die Auswahl 'Bis zur PC-Sperre' bereit. Sie benötigt deine PIN
-und hat keine Minutengrenze. Sie gilt nur während der aktiven, entsperrten
-Windows-Sitzung. Windows-Sperren (z.B. Win+L), Abmelden, Benutzerwechsel,
-Sitzungstrennung, Standby und Dienst-/PC-Neustart widerrufen die Freigabe.
-Nach dem Windows-Entsperren ist die PIN erneut erforderlich. Eine Freigabe
-wird niemals als dauerhafte Freischaltung auf der Festplatte gespeichert.
-Auch Zeitfreigaben werden beim Windows-Sperren widerrufen.
+Die App-Oberfläche wird danach über den Benutzer-Desktop wieder geöffnet,
+wenn das Update aus der App kam oder eine laufende Oberfläche geschlossen
+wurde. Ist der Desktop nicht verfügbar, bleibt 'Oberfläche öffnen' als Knopf.
+Die Erweiterung verbindet sich nach Abschluss selbst wieder. Ab 1.4 kann sie
+sich bei zukünftigen Updates im installierten extension-Ordner automatisch
+neu laden, sobald keine ursprünglichen PIN-Tabs mehr ausstehen.
 
-NEU IN 1.2.0: GITHUB-UPDATES
-Oben in der Windows-App öffnet 'GitHub-Updates' die Update-Prüfung.
-Die Quelle ist DerSchonWieder303/BrowserGuard. Das öffentliche Repository
-wurde am 12.12.2026 angelegt; sein Windows-Workflow baut und testet die
-Release-Dateien vor der Veröffentlichung. Ohne erreichbares Release bleibt
-die installierte Version unverändert nutzbar.
+ERSTER WECHSEL VON 1.3.1
+Der alte Update-Helfer besitzt noch seine bisherigen Bestätigungsknöpfe.
+Die neue Einrichtung beendet die Prozesse trotzdem automatisch. Nach diesem
+Upgrade die Erweiterung einmal neu laden und Version 1.4.0 prüfen. Eine
+separat entpackte Erweiterungskopie ebenfalls aktualisieren oder den
+installierten Ordner C:\Program Files\BrowserGuard Firewall\extension laden.
 
-Ein Administrator kann die Update-Quelle als Benutzername/Repository oder
-GitHub-Link speichern. Normale Benutzer können nach Releases suchen.
-Private Repositories, persönliche Zugriffstoken und Vorabversionen werden
-nicht verwendet. Es wird nur eine neuere stabile Version angeboten.
+FREIGABE
+PIN eingeben und 5/15/30/60 Minuten oder 'Bis zur PC-Sperre' auswählen.
+Windows-Sperren, Abmelden, Benutzerwechsel, Sitzungstrennung, Standby und
+Dienst-/PC-Neustart widerrufen die Freigabe. Sie wird nicht dauerhaft gespeichert.
+'Sofort sperren' widerruft auch eine laufende Freigabe.
 
-Nach 'Update installieren' fragt Windows nach Administratorfreigabe.
-Der fest installierte Update-Helfer prüft die Quelle erneut, lädt den Installer
-in einen geschützten Ordner und vergleicht seine SHA-256-Prüfsumme. Anschließend
-öffnet sich die Einrichtung: dort 'Installieren / aktualisieren' wählen.
-PIN und Browserauswahl bleiben erhalten. Andere offene Browser-Guard-Fenster
-müssen vor der Installation vollständig beendet werden.
+SCHUTZGRENZEN
+Der Schutz gilt für die ausgewählten Programmpfade. Ein Browser an einem
+anderen Pfad, offline verfügbare Inhalte und Administratoränderungen sind
+damit nicht ausgeschlossen. Die PIN-Abfrage ist lokal; die Firewall zeigt
+selbst keine HTML-PIN-Seite. Dafür dient die Edge-/Chrome-Erweiterung.
+Die Updatequelle ist ein öffentliches GitHub-Repository mit stabilen Releases;
+es wird kein persönlicher Zugangsschlüssel in der App gespeichert. SHA-256
+prüft die Downloadintegrität, ersetzt aber keine digitale Herausgebersignatur.
+Die EXE-Dateien sind weiterhin nicht digital signiert.
 
-Quelle und Prüfsumme bestätigen die Integrität über GitHub; sie sind keine
-unabhängige digitale Herausgebersignatur. Die EXE-Dateien sind weiterhin
-nicht signiert. Erfolgreich übergebene Installer bleiben im geschützten
-Update-Ordner unter C:\ProgramData\BrowserGuardFirewall\updates erhalten,
-damit der laufende Installer nicht gelöscht wird. Die Quelle liegt unter
-C:\Program Files\BrowserGuard Firewall\update-source.json und ist nur von
-Administratoren beschreibbar.
-
-UPDATE AUF 1.2.0
-Browser Guard vollständig beenden (gegebenenfalls über das Symbol neben der
-Uhr). Die neue Installations-EXE starten und 'Installieren / aktualisieren'
-wählen. Vorhandene PIN und Browserauswahl bleiben bestehen. Die Update-
-Schnittstelle benötigt die einmalige Installation dieser neuen Version,
-damit der geschützte Update-Helfer vorhanden ist.
-
-NEU IN 1.1.0: PIN IM BROWSER UND PROGRAMMSYMBOLE
-- Die Windows-Anwendung und der Installer besitzen ein eigenes Schild-Schloss-
-  Symbol. Bei Installation entstehen im Startmenü zwei Einträge mit diesem Symbol:
-  'Browser Guard Firewall' und 'Browser Guard PIN im Browser'.
-- In der Windows-Oberfläche öffnet 'PIN-Seite im Browser öffnen' die lokale
-  Freigabeseite. Dort PIN eingeben, 5/15/30/60 Minuten wählen und freigeben.
-  Die Seite zeigt den Status und Countdown und bietet 'Sofort sperren'.
-- Die Startmenü-Verknüpfung 'Browser Guard PIN im Browser' startet die Seite
-  direkt. Der Browser-Guard-Helfer bleibt als Symbol neben der Uhr aktiv.
-- Wenn die PIN-Seite aktiv ist, blendet das Schließen des Windows-Fensters
-  die Oberfläche nur aus. Rechtsklick auf das Symbol neben der Uhr öffnet
-  PIN-Seite oder Windows-Oberfläche erneut. 'Beenden' beendet den Helfer.
-  Der Windows-Dienst und seine automatische Wiedersperrung laufen weiter.
-- Nach F5/Neuladen bitte die PIN-Seite über den Knopf oder das Symbol erneut
-  öffnen. Der Freigabeschlüssel wird bewusst nicht dauerhaft gespeichert.
-- Die vorhandene PIN wird weiterverwendet; eine Ersteinrichtung oder Änderung
-  der Browserauswahl erfolgt weiterhin in der Windows-App als Administrator.
-
-WICHTIG ZUR ANZEIGE GESPERRTER SEITEN
-Eine reine Windows-Firewall kann eine gesperrte HTTPS-Webseite nicht durch
-eine PIN-Seite ersetzen. Beim direkten Aufrufen einer gesperrten Webseite
-bleibt daher die Browser-Verbindungsfehlerseite sichtbar. Die PIN-Seite wird
-über Browser Guard bzw. dessen Startmenü-Verknüpfung geöffnet. Eine automatische
-Umleitung jeder gesperrten Webseite würde eine zusätzliche Browser-Erweiterung
-oder eine andere Browserintegration erfordern. Ab 1.3.0 ist die optionale
-Erweiterung für Edge/Chrome enthalten; Einrichtung siehe ERWEITERUNG.txt.
-
-Die lokale Freigabeseite läuft ausschließlich unter 127.0.0.1 auf einem
-zufälligen Port. PIN-Eingaben werden nur an den lokalen Windows-Dienst
-weitergereicht, nicht an einen Internetserver. Bleibt die Seite unerreichbar,
-ist die PIN-Freigabe weiterhin über die Windows-Oberfläche möglich.
-
-UPDATE AUF 1.1.0
-Browser Guard vollständig beenden (bei aktivem Helfer über das Symbol neben
-der Uhr, 'Beenden'). Die neue Installations-EXE starten und 'Installieren /
-aktualisieren' wählen. Eine Deinstallation ist nicht erforderlich. Bestehende
-PIN und Browserauswahl bleiben erhalten.
-
-UPDATE VON 1.0 AUF 1.0.1
-Dieses Update behebt den Einrichtungsfehler 'Der Wert liegt außerhalb des
-erwarteten Bereichs'. Ursache war ein unnötiger leerer Dienstname in der
-Browser-Firewallregel. Windows lehnte diese Regel beim Speichern ab.
-1. Alle geöffneten Browser-Guard-Oberflächen schließen.
-2. Die neue BrowserGuard-Installation.exe starten und 'Installieren /
-   aktualisieren' wählen. Eine Deinstallation ist vorher nicht erforderlich.
-3. Danach 'Oberfläche öffnen'. Steht dort noch 'Noch nicht eingerichtet',
-   Browser auswählen und die gewünschte PIN zweimal eingeben.
-Vorhandene PIN-Konfiguration und Browserauswahl bleiben beim Update erhalten.
-
-INSTALLATION
-1. BrowserGuard-Installation.exe starten und die Windows-Administratorfreigabe
-   selbst bestätigen. Die selbst erstellte EXE ist noch nicht digital signiert.
-2. 'Installieren / aktualisieren' wählen. Dadurch wird der automatisch startende
-   Dienst BrowserGuardFirewall installiert. Noch wird kein Browser gesperrt.
-3. 'Oberfläche öffnen' wählen. Für die Ersteinrichtung auf
-   'Als Administrator einrichten' klicken und die Administratorfreigabe bestätigen.
-4. Gewünschte Browser links auswählen. Zwei gleiche PIN-Eingaben mit genau
-   sechs Ziffern eingeben und 'PIN einrichten und sperren' anklicken.
-5. Für spätere Freigaben BrowserGuard.exe starten. Im normalen Windows-Konto
-   werden zum Freigeben nur PIN und Freigabedauer benötigt.
-
-BEDIENUNG
-- Mit PIN freigeben: Browserzugriff für die gewählte Dauer erlauben.
-- Sofort sperren: die ausgewählten Browser sofort erneut sperren.
-- Auswahl speichern: nur als Administrator und mit gültiger PIN.
-  Die neue Auswahl wird gesperrt; entfernte Browser verlieren nur die eigenen
-  Browser-Guard-Regeln. Andere Firewall-Regeln werden nicht aufgehoben.
-- PIN ändern: bisherige PIN und neue PIN zweimal eingeben.
-- Der Dienst bleibt auch beim Beenden der Oberfläche und des Browser-Helfers aktiv.
-- Dienststart und Wiederaufnahme aus Standby fordern immer die Sperre an.
-- Nach einer Freigabe eine Browser-Fehlerseite ggf. neu laden.
-
-WAS DIE SPERRE BEDEUTET
-Gesperrt werden alle ausgehenden Netzwerkverbindungen des jeweiligen
-ausgewählten EXE-Pfads (TCP und UDP, IPv4 und IPv6), einschließlich möglicher
-Browser-Zugriffe auf das lokale Netzwerk. Downloads und Hintergrundverbindungen
-dieser Browser sind ebenfalls betroffen. Windows kann lokalen Loopback-Verkehr
-ausnehmen. Bereits geladene oder zwischengespeicherte Inhalte sind keine neuen
-Netzwerkverbindungen und können noch sichtbar sein.
-
-Die PIN-Abfrage steht in der Windows-App und auf der lokalen PIN-Seite zur
-Verfügung. Mit der verbundenen Edge-/Chrome-Erweiterung wird die lokale Seite
-automatisch im Tab geöffnet. Ohne Erweiterung erscheint bei direktem Aufruf
-einer gesperrten Internetseite die Browser-Verbindungsfehlerseite. Es gibt keine
-Ausnahmeliste für einzelne Webseiten.
-
-GRENZEN
-- Der Schutz gilt ausschließlich für die gespeicherten EXE-Pfade. Ein anderer
-  Browser, eine Kopie an einem anderen Pfad oder ein Programm mit eigener
-  Netzwerkfunktion wird dadurch nicht gesperrt. Browser-Updates mit geändertem
-  Programmpfad erfordern eine angepasste Auswahl.
-- Andere Programme und die bestehenden Firewall-Einstellungen bleiben erhalten.
-- Die Windows-Firewall muss in allen Netzwerkprofilen aktiviert sein und lokale
-  Regeln müssen durch die geltenden Verwaltungsrichtlinien wirksam sein.
-- Lokale Administratoren können Dienst und Regeln ändern oder entfernen.
-  Für die tägliche Nutzung ist ein Windows-Standardkonto vorgesehen.
-- Bei einem Dienstabsturz wird ein Neustart nach fünf Sekunden angefordert.
-  Während eines Dienstausfalls oder vor seinem Start ist keine lückenlose
-  zeitliche Wiedersperrung garantiert. Der Dienst startet mit gesperrtem Zustand.
-- Diese Version ist kein Ersatz für eine systemweite Programmausführungskontrolle.
-
-DATEN UND SICHERHEIT
-PIN-Verarbeitung erfolgt lokal. Gespeichert werden ein zufälliges Salt, ein
-PBKDF2-SHA256-Prüfwert, Fehlversuche, eine mögliche Wartefrist und die ausgewählten
-Programmpfade. Die PIN wird nicht im Klartext gespeichert. Nach wiederholten
-Fehleingaben gilt eine Wartefrist. Konfiguration und Dienstdateien sind durch
-Windows-Dateirechte für Administratoren und SYSTEM geschützt.
-
-Dienst: BrowserGuardFirewall
-Regelgruppe: BrowserGuardFirewall
-Programme: C:\Program Files\BrowserGuard Firewall
-Konfiguration: C:\ProgramData\BrowserGuardFirewall\config.json
-
-ENTFERNEN / VERGESSENE PIN
-BrowserGuard-Installation.exe als Administrator starten und 'Deinstallieren'
-wählen. Ausschließlich die eigenen Regeln und der eigene Dienst werden entfernt.
-Bei vergessener PIN kann ein Administrator zusätzlich 'Bei Deinstallation auch
-PIN und Browserauswahl löschen' aktivieren und danach neu installieren.
-Ohne dieses Häkchen bleibt die geschützte Konfiguration für eine Neuinstallation.
-Browser Guard vor einer Aktualisierung oder Deinstallation vollständig beenden;
-bei aktiver PIN-Seite über das Symbol neben der Uhr und den Eintrag 'Beenden'.
-
-QUELLCODE UND BUILD
-Das ZIP enthält unter Quellcode die C#-Dateien, Tests und Build.ps1.
-Build.ps1 erzeugt die Windows-x64-Anwendung mit dem Windows-.NET-Framework-
-Compiler. Kein Node.js, Python oder Go wird zum Betrieb benötigt.
-
-Offizielle Dokumentation zur verwendeten Windows-Firewall:
-https://learn.microsoft.com/windows/security/operating-system-security/network-security/windows-firewall/rules
-
-Den tatsächlichen Prüfstand findest du in PRUEFBERICHT.txt.
+Testprotokoll und offene kombinierte Administratorprüfungen: PRUEFBERICHT.txt.

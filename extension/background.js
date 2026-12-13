@@ -7,6 +7,7 @@
   const FRESH_MS = 6500;
   const RETRY_DELAYS = [5000, 15000, 30000, 60000];
   const RETRY_ALARM = "browserGuardBridgeReconnect";
+  const RELOAD_VERSION_KEY = "browserGuardReloadAttemptVersion";
   const MAX_TARGETS = 200;
   const targets = new Map();
   const portalOrigins = new Set();
@@ -34,6 +35,77 @@
   let sessionReady = false;
   let connectionError = "";
   let sessionWrite = Promise.resolve();
+  let latestAppVersion = null;
+  let checkedUpdateVersion = null;
+  let updateCheck = null;
+  let updateMessage = "";
+
+  function normalizedVersion(value) {
+    if (typeof value !== "string" || !/^(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){1,3}$/.test(value)) return null;
+    const parts = value.split(".").map(Number);
+    if (parts.some(part => part > 65535)) return null;
+    while (parts.length < 3) parts.push(0);
+    while (parts.length > 3 && parts[parts.length - 1] === 0) parts.pop();
+    return parts.join(".");
+  }
+
+  function compareVersions(first, second) {
+    const a = first.split(".").map(Number), b = second.split(".").map(Number);
+    for (let index = 0; index < 4; index++) {
+      const difference = (a[index] || 0) - (b[index] || 0);
+      if (difference) return Math.sign(difference);
+    }
+    return 0;
+  }
+
+  function runningVersion() {
+    try { return normalizedVersion(chrome.runtime.getManifest().version); }
+    catch (_) { return null; }
+  }
+
+  function observeAppVersion(value) {
+    latestAppVersion = normalizedVersion(value);
+    const running = runningVersion();
+    if (!latestAppVersion || !running || compareVersions(latestAppVersion, running) <= 0) { updateMessage = ""; return; }
+    updateMessage = "Die Windows-Anwendung ist auf Version " + latestAppVersion + " aktualisiert. Falls die Erweiterung nicht automatisch aktualisiert wird, laden Sie sie im Browser aus dem installierten Browser-Guard-Ordner neu.";
+    // runtime.reload() clears storage.session. Restore outstanding PIN-tab
+    // originals first; a later status poll can then safely retry this version.
+    if (targets.size > 0) return;
+    if (checkedUpdateVersion === latestAppVersion || updateCheck) return;
+    const candidate = latestAppVersion;
+    checkedUpdateVersion = candidate;
+    updateCheck = (async () => {
+      try {
+        // Only read this extension's own installed manifest, never a remote URL.
+        const response = await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" });
+        if (!response.ok) return;
+        const disk = await response.json();
+        const diskVersion = normalizedVersion(disk && disk.version);
+        if (diskVersion !== candidate || latestAppVersion !== candidate) return;
+        const current = runningVersion();
+        if (!current || compareVersions(candidate, current) <= 0) return;
+        const saved = await chrome.storage.local.get(RELOAD_VERSION_KEY);
+        if (normalizedVersion(saved[RELOAD_VERSION_KEY]) === candidate || latestAppVersion !== candidate) return;
+        if (targets.size > 0) { checkedUpdateVersion = null; return; }
+        // Commit a version-only marker before reload; failure means no reload.
+        await chrome.storage.local.set({ [RELOAD_VERSION_KEY]: candidate });
+        if (targets.size > 0) {
+          // A navigation may create a target while the asynchronous marker
+          // write is in flight. Roll back only this version marker, never URLs.
+          await chrome.storage.local.set({ [RELOAD_VERSION_KEY]: normalizedVersion(saved[RELOAD_VERSION_KEY]) || "" });
+          checkedUpdateVersion = null;
+          return;
+        }
+        if (latestAppVersion !== candidate || compareVersions(candidate, runningVersion() || candidate) <= 0) return;
+        chrome.runtime.reload();
+      } catch (_) { /* A copied/unavailable folder stays manual; never retry a reload loop. */ }
+    })();
+    const checking = updateCheck;
+    void checking.finally(() => {
+      if (updateCheck === checking) updateCheck = null;
+      if (latestAppVersion && latestAppVersion !== candidate) observeAppVersion(latestAppVersion);
+    });
+  }
 
   function webUrl(value) {
     if (typeof value !== "string" || value.length > 8192) return null;
@@ -201,6 +273,7 @@
       requiresReconnect = false;
       retryAttempt = 0;
       clearRetry();
+      observeAppVersion(reply.appVersion);
     }
   }
 
@@ -465,6 +538,9 @@
     return {
       ok: true, enabled, connected, requiresReconnect,
       connecting: !!connectPending, retryAt: !connected && retryAt ? retryAt : null,
+      appVersion: latestAppVersion, runningVersion: runningVersion(),
+      updateAvailable: !!latestAppVersion && !!runningVersion() && compareVersions(latestAppVersion, runningVersion()) > 0,
+      updateMessage,
       configured: connected && confirmed.configured, locked: connected && confirmed.locked,
       healthy: connected && confirmed.healthy, protectedBrowser: connected && confirmed.protectedBrowser,
       error: connectionError

@@ -29,6 +29,10 @@ async function harness(options = {}) {
   const before = event(), committed = event(), removed = event(), messages = event(), startup = event(), installed = event(), alarmEvent = event();
   const tabs = new Map((options.tabs || []).map(tab => [tab.id, { ...tab }]));
   const updates = [], nativeRequests = [], ports = [];
+  const fetches = [], reloads = [], localWrites = [];
+  const localStorage = options.localStorage || {};
+  const runningVersion = options.runningVersion || manifest.version;
+  const pendingManifestFetches = [];
   const storageWrites = [];
   let storageGets = 0;
   const storage = options.storage || {};
@@ -40,6 +44,8 @@ async function harness(options = {}) {
     runtime: {
       id:extensionId, lastError:undefined, onMessage:messages, onStartup:startup, onInstalled:installed,
       getURL:file => `chrome-extension://${extensionId}/${file}`,
+      getManifest() { return {...manifest,version:runningVersion}; },
+      reload() { reloads.push({at:now,marker:localStorage.browserGuardReloadAttemptVersion}); },
       connectNative(name) {
         assert.equal(name, "com.browserguard.bridge");
         const attempt = ++connectionAttempts;
@@ -76,7 +82,17 @@ async function harness(options = {}) {
       async get(name) { const alarm = alarms.get(name); return alarm ? {...alarm} : undefined; },
       async getAll() { return [...alarms.values()].map(alarm => ({...alarm})); }
     },
-    storage: { session: {
+    storage: { local: {
+      async get(key) {
+        if (options.localStorageFailure) throw new Error("Persistent marker storage unavailable");
+        return typeof key === "string" ? {[key]:localStorage[key]} : {...localStorage};
+      },
+      async set(value) {
+        if (options.localStorageFailure) throw new Error("Persistent marker storage unavailable");
+        const snapshot = JSON.parse(JSON.stringify(value)); localWrites.push(snapshot); Object.assign(localStorage,snapshot);
+      },
+      async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete localStorage[key]; }
+    }, session: {
       async setAccessLevel(level) { assert.equal(level.accessLevel, "TRUSTED_CONTEXTS"); },
       async get(key) {
         if (++storageGets <= (options.storageGetFailures || 0)) throw new Error("Session storage temporarily unavailable");
@@ -108,6 +124,16 @@ async function harness(options = {}) {
   vm.runInNewContext(source, {
     chrome, navigator:{userAgent:options.edge ? "Mozilla/5.0 Edg/158.0.0.0" : "Mozilla/5.0 Chrome/158.0.0.0"},
     URL, Date:ClockDate, console,
+    fetch(url, info) {
+      fetches.push({url,info});
+      assert.equal(url, `chrome-extension://${extensionId}/manifest.json`, "only the installed extension's own manifest may be fetched");
+      assert.equal(info && info.cache, "no-store", "manifest update check must bypass the resource cache");
+      if (options.fetchFailure) return Promise.reject(new Error("Manifest read failed"));
+      const version = options.diskVersion === undefined ? runningVersion : options.diskVersion;
+      const response = {ok:!options.diskMissing,status:options.diskMissing?404:200,json:async()=>({manifest_version:3,version})};
+      if (options.deferManifestFetch) return new Promise(resolve => pendingManifestFetches.push(() => resolve(response)));
+      return Promise.resolve(response);
+    },
     setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, at:now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); }
   }, { filename:"background.js" });
@@ -115,6 +141,7 @@ async function harness(options = {}) {
   await flush();
   return {
     host, tabs, updates, nativeRequests, ports, storage, timers, alarms, alarmCreates, listenersAtEvaluation, storageWrites,
+    fetches, reloads, localWrites, localStorage,
     get storageGets() { return storageGets; },
     get connectionAttempts() { return connectionAttempts; },
     startup, installed, alarmEvent,
@@ -131,6 +158,8 @@ async function harness(options = {}) {
     untrustedMessage(message) { return messages.emit(message, { id:extensionId, url:"https://evil.test/" }, () => { throw new Error("Untrusted message answered"); }); },
     releasePortal() { options.deferPortal = false; if (deferredPortal) { const deliver = deferredPortal; deferredPortal = null; deliver(); } },
     releaseStatus() { options.deferStatus = false; for (const deliver of deferredStatuses.splice(0)) deliver(); },
+    releaseManifest() { options.deferManifestFetch = false; for (const deliver of pendingManifestFetches.splice(0)) deliver(); },
+    setDiskVersion(value) { options.diskVersion = value; },
     elapse(milliseconds) { now += milliseconds; },
     async tick(milliseconds = 3000) {
       now += milliseconds;
@@ -472,4 +501,95 @@ test("temporary session-read failure never overwrites saved original targets and
   assert.equal(JSON.stringify(h.storage).includes("#token="), false);
   h.host.locked = false; await h.tick();
   assert.equal(h.tabs.get(1).url, "https://saved.test/original");
+});
+
+test("a matching newer on-disk manifest reloads once after saving a durable version marker", async () => {
+  for (const [runningVersion,appVersion] of [["1.3.1","1.4.0"],["1.9.9","1.10.0"]]) {
+    const h = await harness({runningVersion,diskVersion:appVersion,host:{appVersion},tabs:[{id:1,url:"chrome://settings/"}]});
+    await flush(50);
+    assert.equal(h.fetches.length, 1);
+    assert.equal(h.reloads.length, 1);
+    assert.equal(h.reloads[0].marker, appVersion, "the reload guard must be committed before runtime.reload()");
+    assert.equal(h.localStorage.browserGuardReloadAttemptVersion, appVersion);
+    for (let i = 0; i < 4; i++) await h.tick();
+    h.startup.emit(); h.installed.emit({reason:"update"}); await flush();
+    assert.equal(h.reloads.length, 1);
+    assert.equal(h.fetches.length, 1, "one version check per worker/version avoids loops");
+  }
+});
+
+test("missing, malformed, equal, and older native app versions never reload the extension", async () => {
+  for (const appVersion of [undefined,null,"","1.3.1","1.2.9","garbage","v1.4.0","1.4.0-beta","99999999999999999.0.0"]) {
+    const h = await harness({runningVersion:"1.3.1",diskVersion:"1.4.0",host:{appVersion}});
+    await h.tick();
+    assert.equal(h.reloads.length, 0, `unexpected appVersion: ${appVersion}`);
+    assert.equal(h.fetches.length, 0, "an optional version field is not a trusted reload command");
+    assert.equal((await h.popup("bridge.status")).connected, true, "legacy native hosts remain compatible");
+  }
+});
+
+test("a wrong extension folder, unreadable manifest, or mismatching version cannot trigger reload loops", async () => {
+  for (const failure of [{diskVersion:"1.3.1"},{diskVersion:"1.4.1"},{diskVersion:"bad"},{diskMissing:true},{fetchFailure:true}]) {
+    const h = await harness({runningVersion:"1.3.1",host:{appVersion:"1.4.0"},...failure});
+    for (let i = 0; i < 5; i++) await h.tick();
+    assert.equal(h.reloads.length, 0);
+    assert.equal(h.fetches.length, 1, "a mismatch is reported without fetching forever");
+    assert.equal(h.localWrites.length, 0, "failed validation may not consume the durable reload marker");
+    assert.equal((await h.popup("bridge.status")).connected, true);
+  }
+});
+
+test("a persisted reload-attempt marker prevents a repeated reload after worker restart", async () => {
+  const first = await harness({runningVersion:"1.3.1",diskVersion:"1.4.0",host:{appVersion:"1.4.0"}});
+  assert.equal(first.reloads.length, 1);
+  const h = await harness({runningVersion:"1.3.1",diskVersion:"1.4.0",host:{appVersion:"1.4.0"},localStorage:first.localStorage});
+  await h.tick(60000);
+  assert.equal(h.reloads.length, 0, "a failed browser reload may not recursively reload the same version");
+  assert.equal(h.localStorage.browserGuardReloadAttemptVersion, "1.4.0");
+});
+
+test("the extension never reloads if its persistent loop-prevention marker cannot be saved", async () => {
+  const h = await harness({runningVersion:"1.3.1",diskVersion:"1.4.0",host:{appVersion:"1.4.0"},localStorageFailure:true});
+  await h.tick(30000);
+  assert.equal(h.reloads.length, 0);
+  assert.equal(h.localWrites.length, 0);
+  assert.equal((await h.popup("bridge.status")).connected, true);
+});
+
+test("a stale manifest response cannot reload an earlier app version after a newer handshake", async () => {
+  const h = await harness({runningVersion:"1.3.1",diskVersion:"1.4.0",host:{appVersion:"1.4.0"},deferManifestFetch:true});
+  assert.equal(h.fetches.length, 1);
+  h.host.appVersion = "1.4.1"; h.setDiskVersion("1.4.1");
+  await h.tick();
+  h.releaseManifest(); await flush(50);
+  assert.ok(h.reloads.every(reload => reload.marker !== "1.4.0"), "outdated fetch completion may not request a stale reload");
+  await h.tick(); await flush(50);
+  assert.equal(h.reloads.length, 1);
+  assert.equal(h.reloads[0].marker, "1.4.1");
+});
+
+test("automatic extension reload waits until PIN tabs have restored their original URLs", async () => {
+  const h = await harness({runningVersion:"1.3.1",diskVersion:"1.4.0",tabs:[
+    {id:1,url:"https://pending-one.test/private?x=1#section"},
+    {id:2,url:"https://pending-two.test/work"}
+  ]});
+  assert.ok([...h.tabs.values()].every(tab => tab.url === portal));
+  assert.equal(h.storage.browserGuardBridgeSession.targets.length, 2);
+  h.host.appVersion = "1.4.0";
+  await h.tick();
+  assert.equal(h.reloads.length, 0, "reloading while a PIN page owns original targets would clear their session storage");
+  assert.equal(h.localWrites.length, 0, "a deferred reload must not consume its durable attempt marker");
+  assert.equal(h.storage.browserGuardBridgeSession.targets.length, 2);
+  h.host.locked = false;
+  await h.tick();
+  assert.equal(h.tabs.get(1).url, "https://pending-one.test/private?x=1#section");
+  assert.equal(h.tabs.get(2).url, "https://pending-two.test/work");
+  assert.equal(h.storage.browserGuardBridgeSession.targets.length, 0);
+  assert.equal(h.reloads.length, 0, "complete target reconciliation before considering reload on the next poll");
+  await h.tick();
+  assert.equal(h.reloads.length, 1);
+  assert.equal(h.reloads[0].marker, "1.4.0");
+  const durable = JSON.stringify(h.localStorage);
+  assert.equal(durable.includes("pending-one.test") || durable.includes("pending-two.test") || durable.includes("#token="), false,
+    "original URLs and portal capabilities must remain absent from persistent storage");
 });

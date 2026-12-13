@@ -3,12 +3,20 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace BrowserGuardFirewall
 {
+    internal static class UpdateUiShutdown
+    {
+        internal static readonly int SignalId = (int)RegisterWindowMessage("BrowserGuard.UpdateShutdown.v1");
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterWindowMessage(string name);
+    }
+
     public sealed class UpdatesWindow : Form
     {
         private readonly UpdateSourceStore source = new UpdateSourceStore();
@@ -62,7 +70,7 @@ namespace BrowserGuardFirewall
                 UpdateRepository selected = source.Read();
                 latest = await Task.Run(() => new GitHubUpdateClient().CheckLatest(selected));
                 if (IsDisposed) return;
-                info.Text = latest.Available ? "Version " + latest.Version.ToString(3) + " ist verfügbar aus " + selected.FullName + ". Die Installation lädt und prüft das Update mit Administratorrechten." : "Browser Guard ist aktuell. Neueste stabile GitHub-Version: " + latest.Version.ToString(3) + ".";
+                info.Text = latest.Available ? "Version " + latest.Version.ToString(3) + " ist verfügbar aus " + selected.FullName + ". Nach deiner Administratorfreigabe wird das Update geprüft und automatisch installiert. Browser Guard schließt dafür vorübergehend; PIN und Browserauswahl bleiben erhalten." : "Browser Guard ist aktuell. Neueste stabile GitHub-Version: " + latest.Version.ToString(3) + ".";
                 install.Enabled = latest.Available; details.Enabled = true;
             }
             catch (Exception error) { if (!IsDisposed) { latest = null; info.Text = error.Message; } }
@@ -75,13 +83,28 @@ namespace BrowserGuardFirewall
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BrowserGuard Firewall", "BrowserGuardUpdate.exe");
                 if (!File.Exists(path)) throw new InvalidOperationException("Bitte Version " + ProductInfo.Version + " zuerst mit der Installations-EXE installieren. Danach ist die integrierte Update-Installation verfügbar.");
-                Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true, Verb = "runas" });
+                info.Text = "Die geschützte Update-Anwendung lädt und prüft das Update. Anschließend wird es automatisch installiert. Browser Guard wird jetzt für die Aktualisierung geschlossen.";
+                using (Process started = Process.Start(new ProcessStartInfo { FileName = path, Arguments = "--auto-update", UseShellExecute = true, Verb = "runas" }))
+                { if (started == null) throw new InvalidOperationException("Die Update-Anwendung konnte nicht gestartet werden."); }
                 // Closing the GUI and local portal releases their binaries for setup.
                 // The separate Windows service continues to enforce its firewall rules.
                 Application.Exit();
             }
             catch (Win32Exception error) { info.Text = error.NativeErrorCode == 1223 ? "Update abgebrochen. Die installierte Version bleibt erhalten." : error.Message; }
             catch (Exception error) { info.Text = error.Message; }
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            if (UpdateUiShutdown.SignalId != 0 && message.Msg == UpdateUiShutdown.SignalId)
+            {
+                // This window may be a modal child of the tray application.
+                // The update signal requests the whole GUI process to leave.
+                Application.Exit();
+                message.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref message);
         }
     }
 
@@ -92,8 +115,10 @@ namespace BrowserGuardFirewall
         private readonly UpdateRepository repository;
         private ReleaseUpdate latest;
         private bool busy;
-        public ElevatedUpdateWindow()
+        private readonly bool automatic;
+        public ElevatedUpdateWindow(bool automatic = false)
         {
+            this.automatic = automatic;
             Text = "Browser Guard · Update installieren";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = new Font("Segoe UI", 10); ClientSize = new Size(660, 300);
@@ -101,7 +126,7 @@ namespace BrowserGuardFirewall
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;
             Controls.Add(new Label { Text = "Browser Guard aktualisieren", Location = new Point(25, 22), Size = new Size(610, 42), Font = new Font("Segoe UI Semibold", 20) });
             info.SetBounds(27, 85, 600, 115); Controls.Add(info);
-            download.Text = "Geprüften Installer herunterladen und öffnen"; download.SetBounds(27, 225, 602, 44); download.Enabled = false;
+            download.Text = "Update prüfen und automatisch installieren"; download.SetBounds(27, 225, 602, 44); download.Enabled = false;
             download.BackColor = Color.FromArgb(16, 51, 70); download.ForeColor = Color.White; download.FlatStyle = FlatStyle.Flat; Controls.Add(download);
             download.Click += async delegate { await DownloadAndStart(); };
             try { repository = new UpdateSourceStore().Read(); }
@@ -116,8 +141,9 @@ namespace BrowserGuardFirewall
             {
                 latest = await Task.Run(() => new GitHubUpdateClient().CheckLatest(repository));
                 if (IsDisposed) return;
-                info.Text = latest.Available ? "Quelle: " + repository.FullName + "\r\nNeue Version: " + latest.Version.ToString(3) + "\r\nDownload und SHA-256-Prüfung erfolgen im geschützten Update-Ordner. Danach öffnet sich die bekannte Einrichtung." : "Für diese Installation ist kein neueres stabiles Release vorhanden.";
+                info.Text = latest.Available ? "Quelle: " + repository.FullName + "\r\nNeue Version: " + latest.Version.ToString(3) + "\r\nDownload und SHA-256-Prüfung erfolgen im geschützten Update-Ordner. Danach wird automatisch installiert. Browser Guard schließt vorübergehend; PIN und Browserauswahl bleiben erhalten." : "Für diese Installation ist kein neueres stabiles Release vorhanden.";
                 download.Enabled = latest.Available;
+                if (automatic && latest.Available) await DownloadAndStart();
             }
             catch (Exception error) { if (!IsDisposed) info.Text = error.Message; }
         }
@@ -135,8 +161,8 @@ namespace BrowserGuardFirewall
                 File.SetAccessControl(installer, UpdateFileSecurity.FileAcl(false));
                 using (FileStream held = new FileStream(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    info.Text = "Prüfung erfolgreich. Wähle im Installationsfenster 'Installieren / aktualisieren'. PIN und Browserauswahl bleiben erhalten.";
-                    using (Process process = Process.Start(new ProcessStartInfo { FileName = installer, WorkingDirectory = staging, UseShellExecute = true }))
+                    info.Text = "Prüfung erfolgreich. Das Update wird jetzt automatisch installiert. Diese Update-Anwendung wird dafür geschlossen; PIN und Browserauswahl bleiben erhalten.";
+                    using (Process process = Process.Start(new ProcessStartInfo { FileName = installer, Arguments = "--auto-update", WorkingDirectory = staging, UseShellExecute = true }))
                     { if (process == null) throw new InvalidOperationException("Der Installer konnte nicht gestartet werden."); }
                     handedOff = true;
                 }
@@ -155,11 +181,12 @@ namespace BrowserGuardFirewall
     }
     public static class UpdateProgram
     {
-        [STAThread] public static void Main()
+        [STAThread] public static void Main(string[] args)
         {
             if (!UpdateFileSecurity.IsAdministrator()) return;
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new ElevatedUpdateWindow());
+            bool automatic = Array.Exists(args, delegate(string argument) { return String.Equals(argument, "--auto-update", StringComparison.OrdinalIgnoreCase); });
+            Application.Run(new ElevatedUpdateWindow(automatic));
         }
     }
 }

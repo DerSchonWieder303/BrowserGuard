@@ -125,6 +125,20 @@ namespace BrowserGuardFirewall
             FormClosed += delegate { timer.Stop(); timer.Dispose(); ClearPins(); if (portal != null) portal.Dispose(); if (tray != null) tray.Dispose(); };
         }
 
+        protected override void WndProc(ref Message message)
+        {
+            if (UpdateUiShutdown.SignalId != 0 && message.Msg == UpdateUiShutdown.SignalId)
+            {
+                // Update shutdown must close the process, including tray mode,
+                // rather than being interpreted as the ordinary hide-to-tray X.
+                exitRequested = true;
+                Close();
+                message.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref message);
+        }
+
         private void BuildLayout()
         {
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };

@@ -1,20 +1,25 @@
-Browser Guard Firewall 1.3.1
+Browser Guard Firewall 1.4.0
 
-Behebt die Browser-Erweiterung nach einem Browser-Neustart:
-- Expliziter Start beim Browserstart und beim Laden/Aktualisieren der Erweiterung.
-- Automatische Wiederverbindung nach vorübergehend fehlender Windows-Anbindung.
-- Ein alter Fehlerstatus verhindert keine neuen Verbindungsversuche mehr.
-- Wiederholungsversuche mit Wartezeiten; keine parallelen Verbindungsfluten.
-- Weiterleitung nur nach bestätigtem aktuellem Schutzstatus.
-- PIN-Seite und Rückkehr zu Webseiten bleiben wie in 1.3.0 verfügbar.
+Verbesserte Updates ohne manuelles Beenden der Browser-Guard-Prozesse:
+- Update-Helfer prüft Quelle/Release/SHA-256 erneut und startet die Einrichtung
+  automatisch nach der Windows-Administratorfreigabe.
+- Laufende eigene GUI-, PIN-Bridge- und Update-Helfer werden freundlich
+  geschlossen und bei Bedarf nach Wartezeit gezielt beendet.
+- Exakte Installationspfade und stabile Prozessidentität schützen vor dem
+  Beenden fremder gleichnamiger Prozesse. Edge und Chrome bleiben geöffnet.
+- Die Native-Browser-Anbindung ist während des Austauschs pausiert; der Dienst
+  wird kontrolliert gestoppt und neu gestartet. PIN und Auswahl bleiben erhalten.
+- Geschützter Installations-Lock, Wiederherstellung der bisherigen Dateien
+  bei Fehlern und Rückkehr zur vorherigen Browser-Anbindung.
+- Oberfläche wird bei App-Updates anschließend über den Benutzer-Desktop
+  wieder geöffnet, sofern dessen Shell erreichbar ist.
+- Erweiterung kann sich bei zukünftigen Updates aus dem installierten Ordner
+  einmal pro neuer Version neu laden. Ausstehende ursprüngliche PIN-Tabs
+  werden vorher wiederhergestellt; kopierte Ordner benötigen manuelle Aktualisierung.
 
-Update: Browser Guard vollständig beenden und Edge/Chrome schließen oder die
-Erweiterung deaktivieren. BrowserGuard-Installation.exe starten und
-'Installieren / aktualisieren' wählen. Danach die Erweiterung einmal auf der
-Erweiterungsseite neu laden. Im Erweiterungsdetail muss Version 1.3.1 stehen.
-War bisher ein selbst entpackter Download-Ordner geladen, diesen ersetzen
-oder den installierten Ordner C:\Program Files\BrowserGuard Firewall\extension
-laden. Künftige normale Browser-Neustarts benötigen kein manuelles Neuladen.
+Einmaliger Wechsel von 1.3.1: alter Update-Helfer kann noch Download-/
+Installationsknöpfe anzeigen. Alternativ neuen Installer direkt starten.
+Nach Installation Erweiterung einmal neu laden und Version 1.4.0 prüfen.
+Ab dann automatischer Updateablauf. Nach Dienstneustart ist die PIN erneut nötig.
 
-PIN und Browserauswahl bleiben beim App-Update erhalten.
 Prüfstand und verbleibende Grenzen: PRUEFBERICHT.txt.

@@ -27,6 +27,9 @@
     controls.enabled.disabled = busy || !state || !state.ok;
     controls.open.disabled = busy || !connected || !state.configured || !state.healthy || !state.protectedBrowser;
     controls.reconnect.disabled = busy;
+    const update = byId("extension-update");
+    update.hidden = !state || !state.updateAvailable;
+    update.textContent = state && state.updateAvailable ? state.updateMessage || "Bitte die Erweiterung aus dem aktualisierten Browser-Guard-Ordner neu laden." : "";
   }
 
   async function call(type, extra = {}) {

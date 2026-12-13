@@ -1,51 +1,59 @@
-Browser Guard Firewall 1.3.1 – Prüfstand 12.12.2026
+Browser Guard Firewall 1.4.0 – Prüfstand 13.12.2026
 
-KORRIGIERTER FEHLER
-Version 1.3.0 hatte keinen ausdrücklichen runtime.onStartup-Handler. Ein
-fehlgeschlagener Native-Verbindungsstart konnte einen requiresReconnect-
-Sitzungsstatus hinterlassen, der neue Worker-Starts nicht mehr verbinden ließ.
-Die Regressionstests schlagen mit dem bisherigen Code an diesen Stellen fehl
-und bestehen mit der Korrektur. Ein manuelles Neuladen ist nach gewöhnlichen
-Browser-Neustarts nicht mehr als Wiederverbindungsmechanismus vorgesehen.
+LOKAL ERFOLGREICH
+Test.ps1: 113 Verhaltens-/Integrationstests bestanden, kein Fehler. Dazu zwei
+abgetrennte Windows-COM-Regelprüfungen. Windows-x64-Build C# 5 / .NET 4.8.
 
-NEU GEPRÜFT
-- Synchron registrierte Browserstart-/Installations-/Alarm-Handler.
-- Automatische Erholung nach Native-Host-Startfehler, sofortigem Prozessende,
-  ausbleibender erster Antwort und vorübergehend ungesundem Dienststatus.
-- Übernahme alter requiresReconnect-Sitzungsdaten ohne dauerhafte Blockade.
-- Wartezeiten 5/15/30/60 Sekunden, danach höchstens ein Versuch pro Minute.
-  Ein Browseralarm unterstützt das Wiederaufwachen bei verlorenen Timern.
-- Gleichzeitige Ereignisse erzeugen nicht mehrere aktive Native-Ports.
-  Verspätete Antworten/Disconnects einer alten Verbindung können eine neue
-  Verbindung nicht übernehmen. Alte PIN-Tokens werden verworfen.
-- Der Schalter für die automatische Weiterleitung bleibt bei einer Erholung
-  respektiert. Kein bestätigter aktueller Schutzstatus bedeutet keine Umleitung.
-- Bisherige Weiterleitungs-/Mehrtab-/Navigationsrennen-/Token-/Origin-Tests.
-- Node.js prüft die Erweiterung mit simulierten Browser-APIs und kontrollierter
-  Zeit. Dies sind keine tatsächlich ausgeführten Browser-Neustarts.
-- Zehn GitHub-Updatetests bestehen mit der Version 1.3.1.
-- Windows-x64-Build mit .NET Framework 4.8 / C# 5 erfolgreich.
+Neue Prozessabschluss-Prüfungen (11): ausschließlich die drei exakten eigenen
+EXE-Pfade, CurrentPID/Exclusions, normale Schließung, Force-Ende erst nach
+Wartezeit, PID-Reuse, weitere neu auftauchende Prozesse, Sitzungszuordnung,
+AccessDenied und globaler Timeout. Die Unit-Tests verwenden simulierte Prozesse.
 
-RELEASE-PRÜFUNGEN
-Der GitHub-Windows-Workflow führt Test.ps1 vor der Veröffentlichung vollständig
-aus: Engine, lokaler PIN-Server, Sitzungslogik, Updateprüfung, Native-Bridge,
-echter Loopback-HTTP-Dialog mit simuliertem Dienst und Browser-API-Tests.
-Er prüft die 16 eingebetteten Installer-Dateien auf Übereinstimmung mit der
-Ausgabe sowie Erweiterungs-ID, Version und Symbole. Der Installer wird dazu
-gelesen, nicht ausgeführt. Protokoll: GitHub Actions / Windows release.
+Neue Update-Ablaufprüfungen (8): echte private temporäre Manifestdateien und
+Installations-Leases, Kollision zweier Installationen, Pause/Rücknahme, Commit,
+fehlgeschlagener Dateiaustausch, Ablehnung fremder Host-Manifeste, Wieder-
+herstellung nach simuliertem Installer-Abbruch. Ein echter privater Testprozess
+wird abgebrochen, damit Windows die Lease freigibt. Weitere private in den
+Testordner kopierte Programme werden über die produktive Prozess-Runtime
+beendet; eine Service-Attrappe und gleichnamige Programme im Nachbarordner
+bleiben bestehen. Keine Benutzerprogramme oder echten Dienste betroffen.
 
-Der optionale isolierte Firewall-Loopback-Test verwendet ausschließlich ein
-eigenes Prüfprogramm mit eigenen temporären BrowserGuardFirewall.Test.*-
-Regeln und überprüft das Entfernen dieser Regeln. Fehlen erhöhte Rechte oder
-Firewall-Voraussetzungen, meldet er SKIP ohne globale Einstellungen zu ändern.
+Erweiterung (34): bisherige Navigations-/PIN-/Wiederverbindungstests und neue
+Versions-/Neuladefälle. Nur eine passende neuere eigene Manifestdatei kann
+einmal pro Version ein Neuladen auslösen. Versionsmarker vor Neuladen,
+keine Schleife bei kopiertem Ordner/ungültigen Versionen/Schreibfehler, alte
+Antworten können keine ältere Version laden. Originale URLs aller PIN-Tabs
+werden vor einem Neuladen wiederhergestellt; keine URLs oder PIN-Tokens im
+dauerhaften Erweiterungsspeicher. Browser-APIs und Uhr sind hier simuliert.
 
-NOCH NICHT ENDE-ZU-ENDE BESTÄTIGT
-Der kombinierte Neustarttest in einem echten Edge-/Chrome-Benutzerprofil mit
-installierter aktueller Bridge, Dienst und aktiven Browser-Sperrregeln wurde
-in dieser Arbeitsumgebung nicht durchgeführt. Hier ist nur eine ältere
-Installation ohne Bridge vorhanden. Es wurden keine Nutzer-Browserprofile
-verändert, kein Dienst installiert und keine echten Browser gesperrt.
+Weitere unverändert bestehende Tests: Engine 15, lokaler PIN-Server 8,
+Windows-Sitzungslogik 13, GitHub-Updates 10, Native-Bridge 8 und tatsächlicher
+Loopback-HTTP-Dialog mit simuliertem Dienst 6.
 
-Windows-Sperren/Standby/Neustart werden in der Zustandslogik simuliert.
-Fremde Sicherheitssoftware und Unternehmensrichtlinien können zusätzlich
-Einfluss haben. Die EXE-Dateien sind weiterhin nicht digital signiert.
+RELEASE
+Der GitHub-Windows-Workflow führt den vollständigen Test.ps1-Lauf und den
+Windows-Build aus. Er liest das Installer-Paket, prüft alle 16 eingebetteten
+Dateien gegen die Ausgabe sowie Erweiterungs-ID, Version und Symbole.
+Der Installer wird dazu nicht ausgeführt. Vor der Veröffentlichung entsteht
+die SHA-256-Prüfsumme für BrowserGuard-Installation.exe.
+
+Der optionale isolierte Firewall-Loopback-Test verwendet nur ein eigenes
+Prüfprogramm und eigene temporäre BrowserGuardFirewall.Test.*-Regeln mit
+Cleanup und Vergleich vorhandener Regeln. Auf diesem PC: SKIP mangels
+Erhöhung; der GitHub-Windows-Workflow versucht ihn zusätzlich.
+
+NOCH NICHT PRAKTISCH BESTÄTIGT
+Der komplette privilegierte Installationslauf mit echter UAC, Stoppen/Starten
+des installierten Dienstes, Austausch unter Program Files und Rückstart über
+den vorhandenen Benutzer-Desktop wurde hier nicht ausgeführt. GUI-/Helper-
+Handoff und Installer wurden gebaut und im Code geprüft. Die privaten Prozess-
+und Dateitests ersetzen keinen solchen kombinierten Administratorlauf.
+Auch das echte Neuladen einer installierten Erweiterung wird durch die
+Browser-API-Tests nicht vollständig ersetzt.
+
+Keine Dienste installiert, keine Benutzerprozesse beendet, keine Benutzer-
+Browserprofile oder Native-Host-Registryeinträge in dieser Umgebung verändert.
+Die EXE-Dateien sind weiterhin nicht digital signiert. Vor dem Dienststopp
+wird eine konfigurierte aktive Browsersperre bestätigt; aktive Freigaben
+werden widerrufen. Eigene nicht reagierende Prozesse können durch die
+Einrichtung nach Wartezeit gezielt beendet werden.

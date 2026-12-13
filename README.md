@@ -1,43 +1,43 @@
 # Browser Guard Firewall
 
-PIN-geschützte Netzwerkfreigabe ausgewählter Windows-Browser, ohne Store. Version **1.3.1** ergänzt eine Erweiterung für Edge und Chrome: Bei aktiver Sperre erscheint die lokale PIN-Seite im Tab, nach der Freigabe kehrt der Tab zur gewünschten Webseite zurück.
+PIN-geschützte Netzwerkfreigabe ausgewählter Windows-Browser, ohne Store. Version **1.4.0** verbessert die GitHub-Updates: eigene Browser-Guard-Anwendungen automatisch schließen, Dateien austauschen, Dienst wieder starten und die Oberfläche bei Bedarf erneut öffnen. Edge und Chrome können geöffnet bleiben.
 
-Version 1.3.1 behebt den Verbindungsstart nach einem Browser-Neustart. Die Erweiterung startet die Windows-Verbindung automatisch und versucht es bei vorübergehend fehlendem Dienst mit Wartezeiten erneut. Manuelles Neuladen ist nach gewöhnlichen Browser-Neustarts nicht erforderlich.
+## Installation
 
-## Installation und automatische PIN-Seite
+Den [aktuellen Installer](https://github.com/DerSchonWieder303/BrowserGuard/releases/latest/download/BrowserGuard-Installation.exe) als Administrator starten und **Installieren / aktualisieren** wählen. Bestehende PIN und Browserauswahl bleiben erhalten. Die Einrichtung schließt laufende Browser-Guard-Fenster, den lokalen PIN-Helfer und alte Update-Helfer selbst. Der Dienst wird kontrolliert über Windows beendet und gestartet.
 
-1. Den [Installer des aktuellen Releases](https://github.com/DerSchonWieder303/BrowserGuard/releases/latest/download/BrowserGuard-Installation.exe) herunterladen und als Administrator starten. Vor einem Update Browser Guard vollständig beenden und Edge/Chrome schließen oder die Erweiterung deaktivieren.
-2. In der Windows-Oberfläche die sechsstellige PIN und die zu schützenden Browser einrichten. Eine vorhandene PIN und Browserauswahl bleiben beim Update erhalten.
-3. In Edge `edge://extensions` oder Chrome `chrome://extensions` öffnen, **Entwicklermodus** aktivieren und **Entpackte Erweiterung laden** wählen. Den installierten Ordner `C:\Program Files\BrowserGuard Firewall\extension` auswählen. Die Erweiterung muss in jedem verwendeten Browserprofil geladen werden.
-4. Im Erweiterungssymbol Verbindung und Schutzstatus prüfen. Nur die in Browser Guard ausgewählten Browser werden umgeleitet.
+Für die automatische PIN-Seite in Edge/Chrome einmal die Erweiterung laden: auf `edge://extensions` bzw. `chrome://extensions` den Entwicklermodus einschalten, **Entpackte Erweiterung laden** wählen und `C:\Program Files\BrowserGuard Firewall\extension` auswählen. Anleitung: [ERWEITERUNG.txt](ERWEITERUNG.txt).
 
-Die Erweiterung ist ohne Store erhältlich. Der Installer registriert die lokale Browseranbindung; die Bestätigung zum Laden der Erweiterung erfolgt einmal im Browser. Nach einem weiteren App-Update die Erweiterung auf der Erweiterungsseite neu laden. Details stehen in [ERWEITERUNG.txt](ERWEITERUNG.txt).
+## Aktualisieren ab 1.4.0
 
-Ohne Erweiterung lässt sich die lokale PIN-Seite weiterhin über die Windows-Anwendung oder die Startmenü-Verknüpfung öffnen. Die Firewall ersetzt HTTPS-Seiten selbst nicht durch eine PIN-Seite.
+1. In Browser Guard **GitHub-Updates → Auf Updates prüfen → Update installieren** wählen.
+2. Die Windows-Administratorfreigabe bestätigen. Download und SHA-256-Prüfung erfolgen vor dem Prozessabschluss.
+3. Danach laufen Einrichtung, Schließen der eigenen Programme, Dateiaustausch und Dienstneustart automatisch. Die Oberfläche wird über den vorhandenen Benutzer-Desktop wieder geöffnet, wenn die Aktualisierung aus der App kam oder ein eigenes Fenster geschlossen wurde. Fehlt der Desktop-Shellzugriff, bleibt der Knopf **Oberfläche öffnen** verfügbar.
 
-## Freigabe und Grenzen
+Die Browser-Anbindung wird währenddessen pausiert, damit die Erweiterung keinen neuen Helfer während des Austauschs startet. Nur Prozesse an den exakten eigenen Installationspfaden werden geschlossen; fremde gleichnamige Programme sowie Browser werden nicht beendet. Reagiert ein eigener Prozess nicht auf das normale Schließen, beendet ihn die Einrichtung nach einer kurzen Wartezeit. Kann das Ende nicht bestätigt werden, beginnt kein Dateiaustausch.
 
-Freigabe für 5, 15, 30 oder 60 Minuten oder bis zur nächsten Windows-Sperre. Windows-Sperren, Abmelden, Sitzungstrennung, Standby und Dienstneustart widerrufen die Freigabe. Danach ist die PIN erneut erforderlich.
+Bestehende Freigaben werden vor dem Dienststopp gesperrt. Nach dem Update ist die PIN erneut erforderlich. Bei einem Fehler versucht die Einrichtung, die vorherigen Dateien und den Dienst wiederherzustellen und die bisherige Browser-Anbindung zu reaktivieren. Ein geschütztes Installations-Lock verhindert gleichzeitige Dateiaustausche.
 
-Die Windows-Firewall setzt die Sperre unabhängig von der Erweiterung durch. Deaktivieren der Erweiterung beendet nur die automatische PIN-Seite. Gespeicherte oder offline verfügbare Webseiten werden damit nicht verborgen. Geschützt werden die ausgewählten Programmpfade. Lokale Administratoren können Dienst und Regeln ändern.
+**Einmaliger Wechsel von 1.3.1:** Der bisherige Helfer kann noch seine alten Download-/Installationsknöpfe anzeigen. Die neue Einrichtung schließt die Prozesse bereits automatisch. Nach Installation die Erweiterung einmal auf **1.4.0** neu laden; bei weiteren Updates kann sie sich aus dem installierten Ordner selbst aktualisieren, sobald keine ursprünglichen PIN-Tabs mehr ausstehen. Eine separat entpackte Kopie muss weiterhin ersetzt werden; sie wird nicht blind neu geladen.
 
-Die Erweiterung verarbeitet Webadressen für die Rückkehr zum gewünschten Tab ausschließlich lokal und vorübergehend im Browser-Sitzungsspeicher. PIN-Eingabe und Prüfung bleiben auf dem PC. Es gibt keine Telemetrie. GitHub wird nur für die manuelle Update-Prüfung verwendet.
+## Schutz und Grenzen
 
-## Bauen und prüfen
+Freigabe für 5, 15, 30 oder 60 Minuten oder bis zur nächsten Windows-Sperre. Sperren, Abmelden, Sitzungstrennung, Standby und Dienstneustart widerrufen Freigaben. Ohne Erweiterung bleibt die manuelle PIN-Seite über App oder Startmenü erreichbar. Die Firewall setzt die Sperre unabhängig von der Erweiterung durch.
 
-Windows 10/11 x64, .NET Framework 4.8 und PowerShell. Für die Erweiterungstests zusätzlich Node.js 18 oder neuer.
+Geschützt sind ausgewählte EXE-Pfade. Bereits gespeicherte/offline verfügbare Webseiten können sichtbar bleiben; lokale Administratoren können Dienst und Regeln ändern. PIN und gewünschte Tabadressen werden lokal verarbeitet. Tabadressen und Portal-Tokens werden nicht an GitHub gesendet und nicht im dauerhaften Erweiterungsspeicher gespeichert. Dieser enthält für das begrenzte Neuladen nur eine Versionsnummer. Die EXE-Dateien sind noch nicht digital signiert.
+
+## Bauen, testen und veröffentlichen
+
+Windows 10/11 x64, .NET Framework 4.8, PowerShell, für Erweiterungstests Node.js 18+.
 
 ```powershell
 ./GenerateIcon.ps1
 ./GenerateExtensionIcons.ps1
 ./Test.ps1
 ./Build.ps1
+./tests/PackageTests.ps1 -Distribution ./dist
 ```
 
-Icons werden aus lokalem Zeichencode erzeugt. Die Standardtests verändern weder Windows-Firewall noch Dienstinstallation. Der Prüfbericht benennt echte Prüfungen und offene Ende-zu-Ende-Tests. Der optionale Loopback-Test verwendet ausschließlich ein eigenes Prüfprogramm und eigene temporäre Firewallregeln.
+Standardtests verändern keine Benutzerinstallation. Prozessabschluss wird mit privaten Testprogrammen im Testordner geprüft; für Dienst-/Firewall-/Installationsschritte bleiben echte kombinierte Administratorprüfungen gesondert nötig. Details stehen in `PRUEFBERICHT.txt`.
 
-## GitHub-Release und Updates
-
-Repository: [DerSchonWieder303/BrowserGuard](https://github.com/DerSchonWieder303/BrowserGuard). Die App sucht nach neueren stabilen GitHub Releases und prüft den Installer anhand SHA-256. Der geschützte Update-Helfer benötigt die Windows-Administratorfreigabe. Die EXE-Dateien besitzen noch keine digitale Herausgebersignatur.
-
-**Actions → Windows release → Run workflow** testet und baut den ausgewählten Branch und veröffentlicht den zur Version in `ProductInfo.cs` passenden Tag. Bereits vorhandene Releases werden nicht überschrieben. Alternativ startet ein gepushter `v<Versionsnummer>`-Tag den Workflow. Versionsattribute und Release-Hinweise müssen übereinstimmen.
+[GitHub Actions](https://github.com/DerSchonWieder303/BrowserGuard/actions): **Windows release → Run workflow** testet und baut den ausgewählten Branch und veröffentlicht den zur `ProductInfo.cs` passenden Tag. Ein bestehender Release wird nicht überschrieben. Alternativ startet ein gepushter `v<Versionsnummer>`-Tag den Workflow.

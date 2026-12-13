@@ -1,8 +1,8 @@
-Browser Guard 1.3.1 – automatische lokale PIN-Seite
+Browser Guard 1.4.0 – automatische lokale PIN-Seite
 
 EINMALIG EINRICHTEN (ohne Store)
-1. BrowserGuard-Installation.exe aktualisieren. Browser Guard vollständig beenden
-   und Edge/Chrome vorher schließen oder die Erweiterung deaktivieren.
+1. BrowserGuard-Installation.exe aktualisieren. Die neue Einrichtung beendet
+   ihre eigenen Prozesse automatisch; Edge/Chrome können geöffnet bleiben.
 2. In der Windows-Anwendung PIN und geschützte Browser auswählen.
 3. In Edge edge://extensions oder in Chrome chrome://extensions öffnen.
 4. Entwicklermodus einschalten, 'Entpackte Erweiterung laden' wählen.
@@ -10,7 +10,8 @@ EINMALIG EINRICHTEN (ohne Store)
    Bei abweichendem Program-Files-Pfad den entsprechenden Installationsordner nehmen.
 6. Das Browser-Guard-Symbol öffnen und den Verbindungs-/Schutzstatus prüfen.
    Jedes Browserprofil benötigt die Erweiterung. Nach weiteren App-Updates
-   auf der Erweiterungsseite 'Neu laden' wählen.
+   die Version prüfen. Ab 1.4 kann sich die installierte Erweiterung bei
+   späteren Updates selbst neu laden, sobald keine PIN-Tabs mehr ausstehen.
 
 BENUTZUNG
 Ist der gewählte Browser gesperrt, ersetzt die Erweiterung den gewünschten
@@ -46,3 +47,11 @@ UNTERSTÜTZUNG
 Edge und Chrome (Chromium, Manifest V3). Andere ausgewählte Browser behalten
 den Firewall-Schutz und die manuelle PIN-Freigabe. Automatische Weiterleitung
 ist nur bei geladener, verbundener Erweiterung verfügbar.
+
+UPDATE DER ERWEITERUNG
+Beim erstmaligen Wechsel von 1.3.1 auf 1.4.0 einmal die Erweiterung neu laden.
+Danach kann sie sich bei neueren App-Versionen selbst neu laden, wenn ihre
+eigene lokale Manifestdatei bereits genau zur neuen App-Version passt.
+Ein Versionsmarker begrenzt das auf einen Versuch je Version. Noch ausstehende
+ursprüngliche PIN-Tabs werden vorher wiederhergestellt. Kopierte oder nicht
+aktualisierte Ordner erzeugen einen Hinweis statt einer Neuladeschleife.
